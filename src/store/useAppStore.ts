@@ -64,7 +64,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceMode: 'auto',
   audioUnlocked: false,
   muted: false,
-  speechRate: 0.95,
+  speechRate: 1.0,
   todaySeconds: 0,
   bonusMinutesToday: 0,
   timerState: 'normal',

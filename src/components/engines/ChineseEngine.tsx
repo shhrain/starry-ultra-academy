@@ -176,7 +176,6 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
     if (nextAttempts === 1) {
       void ttsClient.speakGuide(
         `你点的是“${picked}”哦！我们要找的是“${item.char}”，记住口诀：${item.mnemonic}`,
-        { instant: true },
       );
     } else {
       void ttsClient.speakGuide(`这个是“${picked}”，我们要找的“${item.char}”先记到怪兽捕捉录里，我们先去描红记住它！`);
@@ -287,7 +286,7 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
                 onClick={() => {
                   sfx.playStarCollect();
                   setShowPictographMode((v) => !v);
-                  void ttsClient.speakGuide(`${item.char}，${item.meaning}！`, { instant: true });
+                  void ttsClient.speakGuide(`${item.char}，${item.meaning}！`);
                 }}
                 className="group flex items-center gap-5 rounded-3xl border-3 border-amber-300 bg-gradient-to-b from-amber-50 to-white px-6 py-4 shadow-md transition-transform active:scale-95 sm:gap-8 sm:px-8 sm:py-5"
               >
@@ -314,7 +313,7 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
                     type="button"
                     onClick={() => {
                       sfx.playTap();
-                      void ttsClient.speakGuide(w, { instant: true });
+                      void ttsClient.speakGuide(w);
                     }}
                     className="kid-btn rounded-2xl border-2 border-rose-200 bg-rose-50 px-3.5 py-2 text-base font-black text-rose-700 hover:bg-rose-100 sm:px-5 sm:py-2.5 sm:text-xl"
                   >

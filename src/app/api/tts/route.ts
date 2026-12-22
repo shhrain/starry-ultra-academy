@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Communicate } from 'edge-tts-universal';
 import type { VoiceRole } from '@/types/curriculum';
+import { ALLOWED_DASHSCOPE_VOICES, DEFAULT_ROLE_VOICES } from '@/lib/audio/voiceCatalog';
+import { detectDashScopeLanguage, normalizeForSpeech } from '@/lib/audio/speechText';
 
 export const runtime = 'nodejs';
+export const maxDuration = 20;
 
 interface TtsRequestBody {
   text?: string;
   voiceRole?: VoiceRole;
+  voice?: string;
   rate?: number;
 }
 
@@ -23,10 +27,17 @@ const OPENAI_VOICES: Record<VoiceRole, string> = {
 };
 
 const DASHSCOPE_VOICES: Record<VoiceRole, string> = {
-  hero: process.env.DASHSCOPE_VOICE_HERO || 'Ethan',
-  guide: process.env.DASHSCOPE_VOICE_GUIDE || 'Cherry',
-  english: process.env.DASHSCOPE_VOICE_ENGLISH || 'Serena',
+  hero: process.env.DASHSCOPE_VOICE_HERO || DEFAULT_ROLE_VOICES.hero,
+  guide: process.env.DASHSCOPE_VOICE_GUIDE || DEFAULT_ROLE_VOICES.guide,
+  english: process.env.DASHSCOPE_VOICE_ENGLISH || DEFAULT_ROLE_VOICES.english,
 };
+
+function resolveDashScopeVoice(role: VoiceRole, requestedVoice?: string): string {
+  if (requestedVoice && ALLOWED_DASHSCOPE_VOICES.has(requestedVoice)) {
+    return requestedVoice;
+  }
+  return DASHSCOPE_VOICES[role] ?? DEFAULT_ROLE_VOICES.guide;
+}
 
 const EDGE_TIMEOUT_MS = 2200;
 const GOOGLE_TIMEOUT_MS = 3000;
@@ -35,8 +46,11 @@ let edgeCircuitOpenUntil = 0;
 let googleCircuitOpenUntil = 0;
 
 // Lightweight in-memory LRU cache on warm serverless containers (0ms hit!)
-const MEMORY_CACHE_LIMIT = 120;
-const memoryCache = new Map<string, { buffer: Buffer; mimeType: string; provider: string }>();
+const MEMORY_CACHE_LIMIT = 150;
+const memoryCache = new Map<
+  string,
+  { buffer: Buffer; mimeType: string; provider: string; voice: string }
+>();
 
 function getCached(key: string) {
   const hit = memoryCache.get(key);
@@ -46,20 +60,15 @@ function getCached(key: string) {
   return hit;
 }
 
-function setCached(key: string, value: { buffer: Buffer; mimeType: string; provider: string }) {
+function setCached(
+  key: string,
+  value: { buffer: Buffer; mimeType: string; provider: string; voice: string },
+) {
   if (memoryCache.size >= MEMORY_CACHE_LIMIT) {
     const oldestKey = memoryCache.keys().next().value;
     if (oldestKey) memoryCache.delete(oldestKey);
   }
   memoryCache.set(key, value);
-}
-
-function sanitizeText(raw: string): string {
-  return raw
-    .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 600);
 }
 
 function toEdgeRate(rate: number): string {
@@ -181,13 +190,14 @@ async function synthesizeGoogleTranslateTts(text: string, role: VoiceRole): Prom
 async function synthesizeDashScope(
   text: string,
   role: VoiceRole,
-): Promise<{ buffer: Buffer; mimeType: string }> {
+  requestedVoice?: string,
+): Promise<{ buffer: Buffer; mimeType: string; voice: string }> {
   const apiKey = process.env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('DASHSCOPE_API_KEY is not configured');
 
   const model = process.env.DASHSCOPE_TTS_MODEL || 'qwen3-tts-flash';
-  const voice = DASHSCOPE_VOICES[role] ?? DASHSCOPE_VOICES.guide;
-  const languageType = role === 'english' ? 'English' : 'Chinese';
+  const voice = resolveDashScopeVoice(role, requestedVoice);
+  const languageType = detectDashScopeLanguage(text, role);
 
   const res = await fetch(
     'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
@@ -201,7 +211,7 @@ async function synthesizeDashScope(
         model,
         input: { text, voice, language_type: languageType },
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(11000),
     },
   );
   if (!res.ok) throw new Error(`DashScope TTS HTTP ${res.status}`);
@@ -211,14 +221,19 @@ async function synthesizeDashScope(
   };
 
   if (json.output?.audio?.data) {
-    return { buffer: Buffer.from(json.output.audio.data, 'base64'), mimeType: 'audio/wav' };
+    return {
+      buffer: Buffer.from(json.output.audio.data, 'base64'),
+      mimeType: 'audio/wav',
+      voice,
+    };
   }
   if (json.output?.audio?.url) {
-    const audioRes = await fetch(json.output.audio.url, { signal: AbortSignal.timeout(8000) });
+    const audioRes = await fetch(json.output.audio.url, { signal: AbortSignal.timeout(9000) });
     if (!audioRes.ok) throw new Error(`DashScope audio fetch HTTP ${audioRes.status}`);
     return {
       buffer: Buffer.from(await audioRes.arrayBuffer()),
       mimeType: audioRes.headers.get('content-type') || 'audio/wav',
+      voice,
     };
   }
   throw new Error('DashScope TTS response missing audio payload');
@@ -279,17 +294,19 @@ async function synthesizeAzure(text: string, role: VoiceRole, rate: number): Pro
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as TtsRequestBody;
-    const text = sanitizeText(body.text ?? '');
+    const role: VoiceRole =
+      body.voiceRole === 'hero' || body.voiceRole === 'english' ? body.voiceRole : 'guide';
+    const text = normalizeForSpeech(body.text ?? '', role);
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
     }
 
-    const role: VoiceRole =
-      body.voiceRole === 'hero' || body.voiceRole === 'english' ? body.voiceRole : 'guide';
-    const rate = typeof body.rate === 'number' && Number.isFinite(body.rate) ? body.rate : 0.95;
+    const rate = typeof body.rate === 'number' && Number.isFinite(body.rate) ? body.rate : 1.0;
     const provider = (process.env.TTS_PROVIDER || 'fast').toLowerCase();
+    const resolvedVoice =
+      provider === 'dashscope' ? resolveDashScopeVoice(role, body.voice) : role;
 
-    const cacheKey = `${provider}:${role}:${rate.toFixed(2)}:${text}`;
+    const cacheKey = `${provider}:${role}:${resolvedVoice}:${text}`;
     const cached = getCached(cacheKey);
     if (cached) {
       return new NextResponse(new Uint8Array(cached.buffer), {
@@ -298,6 +315,7 @@ export async function POST(req: NextRequest) {
           'Content-Type': cached.mimeType,
           'Cache-Control': 'public, max-age=604800, immutable',
           'X-TTS-Provider': `${cached.provider}-memcache`,
+          'X-TTS-Voice': cached.voice,
         },
       });
     }
@@ -305,25 +323,27 @@ export async function POST(req: NextRequest) {
     let audioBuffer: Buffer;
     let mimeType = 'audio/mpeg';
     let usedProvider = provider;
+    let usedVoice = resolvedVoice;
 
     if (provider === 'dashscope' && process.env.DASHSCOPE_API_KEY) {
       try {
-        const res = await synthesizeDashScope(text, role);
+        const res = await synthesizeDashScope(text, role, body.voice);
         audioBuffer = res.buffer;
         mimeType = res.mimeType;
         usedProvider = 'dashscope';
-      } catch {
+        usedVoice = res.voice;
+      } catch (err) {
+        console.warn('[TTS] DashScope synthesis failed, falling back:', err instanceof Error ? err.message : err);
         // Automatic graceful fallback if 10K free tier runs out or transient timeout occurs
         audioBuffer = await synthesizeGoogleTranslateTts(text, role);
         usedProvider = 'cloud-mp3-fallback';
+        usedVoice = 'fallback';
       }
     } else if (provider === 'openai' && process.env.TTS_API_KEY) {
       audioBuffer = await synthesizeOpenAiCompatible(text, role, rate);
     } else if (provider === 'azure' && process.env.AZURE_SPEECH_KEY) {
       audioBuffer = await synthesizeAzure(text, role, rate);
     } else if (provider === 'edge') {
-      // On Vercel serverless Edge WS is frequently blocked; try fast Google MP3 first if Edge circuit is open,
-      // or race Edge only when explicitly requested and healthy.
       try {
         audioBuffer = await synthesizeGoogleTranslateTts(text, role);
         usedProvider = 'cloud-mp3';
@@ -332,7 +352,6 @@ export async function POST(req: NextRequest) {
         usedProvider = 'edge';
       }
     } else {
-      // 'fast' / auto mode: parallel chunk MP3 (~180ms on Vercel!) -> Edge fallback
       try {
         audioBuffer = await synthesizeGoogleTranslateTts(text, role);
         usedProvider = 'cloud-mp3';
@@ -342,14 +361,26 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    setCached(cacheKey, { buffer: audioBuffer, mimeType, provider: usedProvider });
+    // Only cache genuine primary TTS output in memory (never cache fallback robotic audio!)
+    if (usedProvider !== 'cloud-mp3-fallback') {
+      setCached(cacheKey, {
+        buffer: audioBuffer,
+        mimeType,
+        provider: usedProvider,
+        voice: usedVoice,
+      });
+    }
 
     return new NextResponse(new Uint8Array(audioBuffer), {
       status: 200,
       headers: {
         'Content-Type': mimeType,
-        'Cache-Control': 'public, max-age=604800, immutable',
+        'Cache-Control':
+          usedProvider === 'cloud-mp3-fallback'
+            ? 'no-store'
+            : 'public, max-age=604800, immutable',
         'X-TTS-Provider': usedProvider,
+        'X-TTS-Voice': usedVoice,
       },
     });
   } catch (error) {

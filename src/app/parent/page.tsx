@@ -37,7 +37,12 @@ import { ERROR_TYPE_LABELS } from '@/lib/learning/mastery';
 import { KNOWLEDGE_POINTS, KNOWLEDGE_MAP } from '@/data/knowledgeGraph';
 import { SUBJECTS, SUBJECT_MAP } from '@/data/subjects';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase/client';
-import type { SubjectId } from '@/types/curriculum';
+import type { SubjectId, VoiceRole } from '@/types/curriculum';
+import {
+  DEFAULT_ROLE_VOICES,
+  getVoiceLabel,
+  ROLE_VOICE_PRESETS,
+} from '@/lib/audio/voiceCatalog';
 import type {
   ChapterProgress,
   KnowledgeMastery,
@@ -105,6 +110,9 @@ export default function ParentPortalPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [cloudUserEmail, setCloudUserEmail] = useState<string | null>(null);
+  const [roleVoices, setRoleVoices] = useState<Record<VoiceRole, string>>(() => ({
+    ...DEFAULT_ROLE_VOICES,
+  }));
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -126,6 +134,7 @@ export default function ParentPortalPage() {
 
   useEffect(() => {
     setIsSecureCtx(typeof window !== 'undefined' && Boolean(window.isSecureContext));
+    setRoleVoices(ttsClient.getRoleVoices());
     void fetch('/api/capabilities')
       .then((r) => r.json())
       .then((data: { capabilities?: CapabilitiesPayload }) => {
@@ -779,14 +788,14 @@ export default function ParentPortalPage() {
 
             <div>
               <div className="mb-1.5 text-xs font-bold text-sky-300">
-                语音播报引擎模式（如觉得云端稍慢，可切换「极速本机 0 延迟」）
+                语音播报引擎模式（推荐「⚡ 智能混合」优先阿里云百炼真人语音）
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
                     { id: 'auto', label: '⚡ 智能混合' },
-                    { id: 'native', label: '🚀 极速本机' },
-                    { id: 'cloud', label: '☁️ 云端MP3' },
+                    { id: 'cloud', label: '☁️ 仅云端AI' },
+                    { id: 'native', label: '📱 本机离线' },
                   ] as const
                 ).map((m) => (
                   <button
@@ -795,7 +804,7 @@ export default function ParentPortalPage() {
                     onClick={() => {
                       setVoiceMode(m.id);
                       sfx.playTap();
-                      void ttsClient.speakHero('已切换语音模式，现在听起来清晰吗？');
+                      void ttsClient.speakHero('已切换语音模式，现在听起来自然清晰吗？');
                     }}
                     className={`rounded-xl py-2 text-xs font-black ${
                       voiceMode === m.id
@@ -809,13 +818,112 @@ export default function ParentPortalPage() {
               </div>
             </div>
 
+            {/* Interactive DashScope Voice Studio */}
+            <div className="rounded-2xl border border-sky-400/30 bg-slate-900/75 p-3.5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-black text-amber-300">
+                    🎙️ 百炼 AI 角色音色工坊（可现场切换并试听）
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    已去除 0.96x 变速失真并自动清理旧缓存，选好后所有课程即时生效
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ttsClient.resetRoleVoices();
+                      setRoleVoices(ttsClient.getRoleVoices());
+                      sfx.playTap();
+                      showToast('已恢复推荐高自然度音色（凯 / 乖小妹 / 詹妮弗）');
+                    }}
+                    className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:bg-slate-700"
+                  >
+                    恢复推荐
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const cleared = await ttsClient.clearAudioCache();
+                      sfx.playTap();
+                      showToast(`已清空 ${cleared} 条本地语音缓存，下次将重新获取最新百炼原声！`);
+                    }}
+                    className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-200 hover:bg-rose-500/35"
+                  >
+                    清空缓存
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {(
+                  [
+                    { role: 'hero', label: '🦸 奥特曼英雄' },
+                    { role: 'guide', label: '✨ 星宝与绘本朗读' },
+                    { role: 'english', label: '🔤 英语自然拼读' },
+                  ] as const
+                ).map(({ role, label }) => {
+                  const presets = ROLE_VOICE_PRESETS[role];
+                  const selectedId = roleVoices[role];
+                  const activePreset = presets.find((p) => p.id === selectedId) ?? presets[0];
+                  return (
+                    <div key={role} className="rounded-xl bg-slate-950/70 p-2.5">
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-white">{label}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.unlock();
+                            ttsClient.unlockFromUserGesture();
+                            void ttsClient.speak(activePreset.sampleText, {
+                              voiceRole: role,
+                              voiceOverride: activePreset.id,
+                            });
+                          }}
+                          className="rounded-lg bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-400/35"
+                        >
+                          🔊 试听
+                        </button>
+                      </div>
+                      <select
+                        value={selectedId}
+                        onChange={(e) => {
+                          const nextVoice = e.target.value;
+                          ttsClient.setRoleVoice(role, nextVoice);
+                          setRoleVoices(ttsClient.getRoleVoices());
+                          const chosen = presets.find((p) => p.id === nextVoice);
+                          if (chosen) {
+                            void ttsClient.speak(chosen.sampleText, {
+                              voiceRole: role,
+                              voiceOverride: chosen.id,
+                            });
+                          }
+                        }}
+                        data-testid={`voice-select-${role}`}
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-100"
+                      >
+                        {presets.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="mt-1 text-[11px] text-slate-400">{activePreset.tagline}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <div>
               <div className="mb-1.5 text-xs font-bold text-sky-300">
-                AI 语音朗读语速：{speechRate.toFixed(2)}x
+                AI 语音朗读语速：{speechRate.toFixed(2)}x{' '}
+                <span className="font-normal text-slate-400">（建议 1.00x 原声最自然）</span>
               </div>
               <input
                 type="range"
-                min={0.8}
+                min={0.85}
                 max={1.15}
                 step={0.05}
                 value={speechRate}
@@ -882,14 +990,16 @@ export default function ParentPortalPage() {
                   sfx.unlock();
                   ttsClient.unlockFromUserGesture();
                   sfx.playStarCollect();
-                  await ttsClient.speakHero('你好！我是迪迦奥特曼，现在声音测试非常清晰！');
-                  const eng = ttsClient.getLastEngine();
+                  await ttsClient.speakHero('你好呀！我是迪迦奥特曼，现在的百炼原声听起来自然清晰吗？');
+                  const snap = ttsClient.getSnapshot();
                   showToast(
-                    eng === 'online-mp3'
-                      ? '语音正常：已播放云端 AI 音频 (MP3)！'
-                      : eng === 'browser-speech'
-                        ? '语音正常：已使用设备内置系统语音朗读！'
-                        : '已触发播报，请确认手机未静音并调大媒体音量。',
+                    snap.lastProvider.includes('dashscope')
+                      ? `✅ 百炼原声正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
+                      : snap.lastEngine === 'online-mp3'
+                        ? `⚠️ 当前触发了云端兜底语音 (${snap.lastProvider})，请检查百炼额度或网络`
+                        : snap.lastEngine === 'browser-speech'
+                          ? '📱 当前使用设备内置系统语音（如需百炼原声请切换到「智能混合」模式）'
+                          : '已触发播报，请确认手机未静音并调大媒体音量。',
                   );
                 }}
                 className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow"

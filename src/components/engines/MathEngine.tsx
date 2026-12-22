@@ -93,7 +93,7 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
     setCountedIndices(next);
     const freq = XYLOPHONE_FREQS[(next.length - 1) % XYLOPHONE_FREQS.length];
     sfx.playPianoNote(freq);
-    void ttsClient.speakGuide(`${next.length}`, { instant: true });
+    void ttsClient.speakGuide(`${next.length}`);
   };
 
   const handleTapDecomposeGem = () => {
@@ -103,7 +103,7 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
     setMovedToLumi(nextVal);
     if (nextVal > 0) {
       sfx.playPianoNote(XYLOPHONE_FREQS[(nextVal - 1) % XYLOPHONE_FREQS.length]);
-      void ttsClient.speakGuide(`${nextVal}`, { instant: true });
+      void ttsClient.speakGuide(`${nextVal}`);
     } else {
       sfx.playTap();
     }

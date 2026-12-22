@@ -127,7 +127,7 @@ export default function GalaxyHomePage() {
                 onClick={() => {
                   sfx.playStarCollect();
                   setHeroBubble('✨ 星宝陪你一起加油！');
-                  void ttsClient.speakGuide('星宝来啦！今天你想先去哪一颗星球探险呀？', { instant: true });
+                  void ttsClient.speakGuide('星宝来啦！今天你想先去哪一颗星球探险呀？');
                 }}
                 aria-label="点一点星宝"
                 className="transition-transform active:scale-90"

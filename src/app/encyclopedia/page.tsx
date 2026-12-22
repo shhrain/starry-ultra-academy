@@ -67,9 +67,7 @@ export default function UltramanEncyclopediaPage() {
     setHeroPose('beam');
     setBeamBanner(`⚡ ${entry.name} · ${entry.signatureMove}！`);
     sfx.playBeamShot();
-    void ttsClient.speakHero(`${entry.name}，发射${entry.signatureMove}！${entry.catchphrase}`, {
-      instant: true,
-    });
+    void ttsClient.speakHero(`${entry.name}，发射${entry.signatureMove}！${entry.catchphrase}`);
     window.setTimeout(() => {
       setHeroPose('idle');
       setBeamBanner(null);
@@ -131,7 +129,7 @@ export default function UltramanEncyclopediaPage() {
     } else {
       sfx.playMonsterEscape();
       setQuizFeedback('差一点点哦！再听一遍上面的科普小秘密再选吧！');
-      void ttsClient.speakGuide('差一点点哦，再仔细听一听上面的介绍再选吧！', { instant: true });
+      void ttsClient.speakGuide('差一点点哦，再仔细听一听上面的介绍再选吧！');
     }
   };
 

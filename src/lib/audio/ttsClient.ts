@@ -1,13 +1,16 @@
 import { db } from '@/lib/db/dexie';
 import type { VoiceRole } from '@/types/curriculum';
+import { ALLOWED_DASHSCOPE_VOICES, DEFAULT_ROLE_VOICES } from '@/lib/audio/voiceCatalog';
 
 export type VoiceMode = 'auto' | 'native' | 'cloud';
 
 export interface SpeakOptions {
   voiceRole?: VoiceRole;
+  /** Optional explicit DashScope voice override (used for auditioning in Parent Portal) */
+  voiceOverride?: string;
   rate?: number;
   interrupt?: boolean;
-  /** Force instant zero-latency native speech for rapid taps like counting 1-2-3 */
+  /** Kept for API compatibility; in auto/cloud mode we still prefer studio DashScope audio */
   instant?: boolean;
 }
 
@@ -18,10 +21,16 @@ export interface TtsSnapshot {
   voiceRole: VoiceRole;
   voiceMode: VoiceMode;
   lastEngine: 'none' | 'online-mp3' | 'browser-speech';
+  lastProvider: string;
+  lastVoice: string;
 }
 
 type TtsListener = (snapshot: TtsSnapshot) => void;
 
+const CACHE_VERSION = 'v5';
+const ROLE_VOICES_STORAGE_KEY = 'starry-role-voices-v1';
+const VOICE_MODE_STORAGE_KEY = 'starry-voice-mode';
+const MIGRATION_V5_KEY = 'starry-tts-migrated-v5';
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
@@ -53,8 +62,10 @@ class TtsAudioManager {
   private audioElementUnlocked = false;
   private speechSynthUnlocked = false;
   private muted = false;
-  private globalRate = 0.96;
+  /** Pure 1.0x default avoids browser WSOLA time-stretching warble on neural WAV audio */
+  private globalRate = 1.0;
   private voiceMode: VoiceMode = 'auto';
+  private roleVoices: Record<VoiceRole, string> = { ...DEFAULT_ROLE_VOICES };
   private onlineTtsHealthy = true;
   private onlineCooldownUntil = 0;
   private requestCounter = 0;
@@ -67,15 +78,14 @@ class TtsAudioManager {
     voiceRole: 'hero',
     voiceMode: 'auto',
     lastEngine: 'none',
+    lastProvider: '',
+    lastVoice: DEFAULT_ROLE_VOICES.hero,
   };
 
   constructor() {
     if (typeof window !== 'undefined') {
-      const savedMode = window.localStorage.getItem('starry-voice-mode') as VoiceMode | null;
-      if (savedMode === 'auto' || savedMode === 'native' || savedMode === 'cloud') {
-        this.voiceMode = savedMode;
-        this.snapshot.voiceMode = savedMode;
-      }
+      this.migrateLegacyAudioState();
+      this.loadSavedPreferences();
       this.refreshVoices();
       if ('speechSynthesis' in window) {
         try {
@@ -84,6 +94,63 @@ class TtsAudioManager {
           // Ignore
         }
       }
+    }
+  }
+
+  /**
+   * One-time automatic cleanup when upgrading to v5 studio DashScope pipeline:
+   * 1) Purge legacy v1..v4 IndexedDB blobs (which could contain old Google Translate MP3s)
+   * 2) Migrate users who previously fell back to 'native' before DashScope was enabled
+   */
+  private migrateLegacyAudioState() {
+    try {
+      if (window.localStorage.getItem(MIGRATION_V5_KEY) === '1') return;
+
+      const prevMode = window.localStorage.getItem(VOICE_MODE_STORAGE_KEY);
+      if (prevMode === 'native') {
+        window.localStorage.setItem(VOICE_MODE_STORAGE_KEY, 'auto');
+      }
+      window.localStorage.setItem(MIGRATION_V5_KEY, '1');
+
+      void db.ttsCache
+        .toArray()
+        .then((rows) => {
+          const legacyKeys = rows
+            .filter((row) => !row.key.startsWith(`${CACHE_VERSION}:`))
+            .map((row) => row.key);
+          if (legacyKeys.length > 0) {
+            return db.ttsCache.bulkDelete(legacyKeys);
+          }
+          return undefined;
+        })
+        .catch(() => {});
+    } catch {
+      // Ignore storage failures in private browsing
+    }
+  }
+
+  private loadSavedPreferences() {
+    try {
+      const savedMode = window.localStorage.getItem(VOICE_MODE_STORAGE_KEY) as VoiceMode | null;
+      if (savedMode === 'auto' || savedMode === 'native' || savedMode === 'cloud') {
+        this.voiceMode = savedMode;
+        this.snapshot.voiceMode = savedMode;
+      }
+
+      const rawVoices = window.localStorage.getItem(ROLE_VOICES_STORAGE_KEY);
+      if (rawVoices) {
+        const parsed = JSON.parse(rawVoices) as Partial<Record<VoiceRole, string>>;
+        const next: Record<VoiceRole, string> = { ...DEFAULT_ROLE_VOICES };
+        for (const role of ['hero', 'guide', 'english'] as const) {
+          const candidate = parsed[role];
+          if (candidate && ALLOWED_DASHSCOPE_VOICES.has(candidate)) {
+            next[role] = candidate;
+          }
+        }
+        this.roleVoices = next;
+      }
+    } catch {
+      // Ignore malformed storage
     }
   }
 
@@ -109,13 +176,54 @@ class TtsAudioManager {
   setVoiceMode(mode: VoiceMode) {
     this.voiceMode = mode;
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('starry-voice-mode', mode);
+      window.localStorage.setItem(VOICE_MODE_STORAGE_KEY, mode);
     }
     this.emit({ voiceMode: mode });
   }
 
   getVoiceMode(): VoiceMode {
     return this.voiceMode;
+  }
+
+  getRoleVoices(): Record<VoiceRole, string> {
+    return { ...this.roleVoices };
+  }
+
+  setRoleVoice(role: VoiceRole, voiceId: string) {
+    if (!ALLOWED_DASHSCOPE_VOICES.has(voiceId)) return;
+    this.roleVoices = { ...this.roleVoices, [role]: voiceId };
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(ROLE_VOICES_STORAGE_KEY, JSON.stringify(this.roleVoices));
+      } catch {
+        // Ignore
+      }
+    }
+    this.emit({ lastVoice: voiceId });
+  }
+
+  resetRoleVoices() {
+    this.roleVoices = { ...DEFAULT_ROLE_VOICES };
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(ROLE_VOICES_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+    }
+    this.emit({ lastVoice: DEFAULT_ROLE_VOICES.hero });
+  }
+
+  async clearAudioCache(): Promise<number> {
+    try {
+      const count = await db.ttsCache.count();
+      await db.ttsCache.clear();
+      this.onlineTtsHealthy = true;
+      this.onlineCooldownUntil = 0;
+      return count;
+    } catch {
+      return 0;
+    }
   }
 
   private ensureAudioElement(): HTMLAudioElement | null {
@@ -188,7 +296,7 @@ class TtsAudioManager {
   }
 
   setGlobalRate(rate: number) {
-    this.globalRate = Math.max(0.75, Math.min(1.25, rate));
+    this.globalRate = Math.max(0.8, Math.min(1.2, rate));
   }
 
   isOnlineHealthy(): boolean {
@@ -232,17 +340,22 @@ class TtsAudioManager {
     this.emit({ isSpeaking: false, isLoading: false, currentText: '' });
   }
 
-  private makeCacheKey(text: string, voiceRole: VoiceRole, rate: number): string {
-    return `v3:${voiceRole}:${rate.toFixed(2)}:${text.trim()}`;
+  private resolveVoiceForRole(voiceRole: VoiceRole, override?: string): string {
+    if (override && ALLOWED_DASHSCOPE_VOICES.has(override)) return override;
+    return this.roleVoices[voiceRole] ?? DEFAULT_ROLE_VOICES[voiceRole];
+  }
+
+  private makeCacheKey(text: string, voiceRole: VoiceRole, voiceId: string): string {
+    return `${CACHE_VERSION}:${voiceRole}:${voiceId}:${text.trim()}`;
   }
 
   private async getCachedBlobOnly(
     text: string,
     voiceRole: VoiceRole,
-    rate: number,
+    voiceId: string,
   ): Promise<Blob | null> {
     try {
-      const cached = await db.ttsCache.get(this.makeCacheKey(text, voiceRole, rate));
+      const cached = await db.ttsCache.get(this.makeCacheKey(text, voiceRole, voiceId));
       if (cached?.blob && cached.blob.size > 128) return cached.blob;
     } catch {
       // Ignore
@@ -253,54 +366,64 @@ class TtsAudioManager {
   private async fetchOrCacheBlob(
     text: string,
     voiceRole: VoiceRole,
+    voiceId: string,
     rate: number,
-    isPreload = false,
-  ): Promise<Blob | null> {
-    const cached = await this.getCachedBlobOnly(text, voiceRole, rate);
-    if (cached) return cached;
+  ): Promise<{ blob: Blob; provider: string; voice: string } | null> {
+    const cached = await this.getCachedBlobOnly(text, voiceRole, voiceId);
+    if (cached) {
+      return { blob: cached, provider: 'dashscope-cache', voice: voiceId };
+    }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
     if (Date.now() < this.onlineCooldownUntil) return null;
 
     const controller = new AbortController();
-    if (!isPreload) this.activeAbortController = controller;
-    // Allow 5.5s for first-time DashScope synthesis + Beijing OSS fetch (subsequent plays are 0ms from IndexedDB!)
-    const timeoutId = window.setTimeout(() => controller.abort(), 5500);
+    this.activeAbortController = controller;
+    // Allow generous 12s for first-time synthesis of long storybook paragraphs
+    const timeoutId = window.setTimeout(() => controller.abort(), 12000);
 
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, voiceRole, rate }),
+        body: JSON.stringify({ text, voiceRole, voice: voiceId, rate }),
         signal: controller.signal,
       });
 
       if (!res.ok) {
         this.onlineTtsHealthy = false;
-        this.onlineCooldownUntil = Date.now() + 45_000;
+        this.onlineCooldownUntil = Date.now() + 15_000;
         return null;
       }
 
+      const providerHeader = res.headers.get('X-TTS-Provider') || 'dashscope';
+      const voiceHeader = res.headers.get('X-TTS-Voice') || voiceId;
       const blob = await res.blob();
       if (blob.size < 128) return null;
 
       this.onlineTtsHealthy = true;
       this.onlineCooldownUntil = 0;
-      try {
-        await db.ttsCache.put({
-          key: this.makeCacheKey(text, voiceRole, rate),
-          mimeType: blob.type || 'audio/mpeg',
-          blob,
-          createdAt: new Date().toISOString(),
-        });
-      } catch {
-        // Ignore quota
+
+      // Only permanently cache genuine primary AI TTS audio (never cache fallback MP3!)
+      const isFallback = providerHeader.includes('fallback');
+      if (!isFallback) {
+        try {
+          await db.ttsCache.put({
+            key: this.makeCacheKey(text, voiceRole, voiceId),
+            mimeType: blob.type || 'audio/wav',
+            blob,
+            createdAt: new Date().toISOString(),
+          });
+        } catch {
+          // Ignore quota
+        }
       }
-      return blob;
+
+      return { blob, provider: providerHeader, voice: voiceHeader };
     } catch {
-      if (!controller.signal.aborted || !isPreload) {
+      if (!controller.signal.aborted) {
         this.onlineTtsHealthy = false;
-        this.onlineCooldownUntil = Date.now() + 45_000;
+        this.onlineCooldownUntil = Date.now() + 15_000;
       }
       return null;
     } finally {
@@ -309,10 +432,6 @@ class TtsAudioManager {
         this.activeAbortController = null;
       }
     }
-  }
-
-  private hasGoodNativeVoice(voiceRole: VoiceRole): boolean {
-    return this.pickBestVoice(voiceRole) !== null;
   }
 
   private pickBestVoice(voiceRole: VoiceRole): SpeechSynthesisVoice | null {
@@ -331,7 +450,6 @@ class TtsAudioManager {
       );
     }
 
-    // Prefer expressive Chinese Neural / Apple Enhanced voices on Windows Edge, macOS, iOS, Android
     if (voiceRole === 'hero') {
       return (
         voices.find((v) => /zh[-_]CN/i.test(v.lang) && /yunxi|yunyang|kangkang/i.test(v.name)) ||
@@ -371,7 +489,14 @@ class TtsAudioManager {
       const voice = this.pickBestVoice(voiceRole);
       let startedAny = false;
 
-      this.emit({ isLoading: false, isSpeaking: true, currentText: text, voiceRole });
+      this.emit({
+        isLoading: false,
+        isSpeaking: true,
+        currentText: text,
+        voiceRole,
+        lastProvider: 'browser-native',
+        lastVoice: voice?.name || '系统语音',
+      });
 
       for (const chunk of chunks) {
         if (token !== this.requestCounter) return startedAny;
@@ -379,8 +504,8 @@ class TtsAudioManager {
           const utter = new SpeechSynthesisUtterance(chunk);
           this.activeUtterance = utter;
           utter.lang = voiceRole === 'english' ? 'en-US' : 'zh-CN';
-          utter.rate = Math.max(0.75, Math.min(1.25, rate));
-          utter.pitch = voiceRole === 'guide' ? 1.12 : voiceRole === 'hero' ? 1.0 : 1.04;
+          utter.rate = Math.max(0.8, Math.min(1.2, rate));
+          utter.pitch = 1.0;
           utter.volume = 1;
           if (voice) utter.voice = voice;
 
@@ -394,7 +519,12 @@ class TtsAudioManager {
 
           utter.onstart = () => {
             startedAny = true;
-            this.emit({ lastEngine: 'browser-speech', isSpeaking: true, isLoading: false });
+            this.emit({
+              lastEngine: 'browser-speech',
+              lastProvider: 'browser-native',
+              isSpeaking: true,
+              isLoading: false,
+            });
           };
           utter.onend = done;
           utter.onerror = done;
@@ -423,6 +553,8 @@ class TtsAudioManager {
     voiceRole: VoiceRole,
     rate: number,
     token: number,
+    provider: string,
+    voiceName: string,
   ): Promise<boolean> {
     const audio = this.ensureAudioElement();
     if (!audio) return false;
@@ -434,7 +566,10 @@ class TtsAudioManager {
         this.currentObjectUrl = url;
 
         audio.volume = 1;
-        audio.playbackRate = Math.max(0.82, Math.min(1.25, rate));
+        // CRITICAL: Keep playbackRate strictly 1.0 near default so Chrome/Safari NEVER apply
+        // WSOLA pitch-preserving time-stretch DSP (which makes human neural audio sound metallic!).
+        audio.playbackRate =
+          Math.abs(rate - 1.0) <= 0.04 ? 1.0 : Math.max(0.85, Math.min(1.2, rate));
         audio.src = url;
 
         const cleanup = (ok: boolean) => {
@@ -464,6 +599,8 @@ class TtsAudioManager {
                 currentText: text,
                 voiceRole,
                 lastEngine: 'online-mp3',
+                lastProvider: provider,
+                lastVoice: voiceName,
               });
             })
             .catch(() => cleanup(false));
@@ -474,6 +611,8 @@ class TtsAudioManager {
             currentText: text,
             voiceRole,
             lastEngine: 'online-mp3',
+            lastProvider: provider,
+            lastVoice: voiceName,
           });
         }
       } catch {
@@ -487,38 +626,61 @@ class TtsAudioManager {
     if (this.muted || !clean || typeof window === 'undefined') return;
 
     const voiceRole = options.voiceRole ?? 'guide';
+    const voiceId = this.resolveVoiceForRole(voiceRole, options.voiceOverride);
     const rate = options.rate ?? this.globalRate;
     const interrupt = options.interrupt ?? true;
 
     if (interrupt) this.stop();
     const token = ++this.requestCounter;
 
-    // 1. Instant mode OR explicit native mode -> 0ms zero-lag browser voice!
-    if (this.voiceMode === 'native' || (options.instant && this.hasGoodNativeVoice(voiceRole))) {
+    // 1. Explicit native-only mode (chosen by parent) -> instant device voice
+    if (this.voiceMode === 'native') {
       const ok = await this.speakViaBrowserNative(clean, voiceRole, rate, token);
-      if (ok || this.voiceMode === 'native' || token !== this.requestCounter) return;
+      if (ok || token !== this.requestCounter) return;
     }
 
-    // 2. If locally cached MP3 exists -> 0ms instant cloud-quality playback!
-    const cached = await this.getCachedBlobOnly(clean, voiceRole, rate);
+    // 2. Local v5 IndexedDB studio cache hit -> 0ms instant natural voice!
+    const cached = await this.getCachedBlobOnly(clean, voiceRole, voiceId);
     if (token !== this.requestCounter) return;
     if (cached) {
-      const played = await this.playBlobAudio(cached, clean, voiceRole, rate, token);
+      const played = await this.playBlobAudio(
+        cached,
+        clean,
+        voiceRole,
+        rate,
+        token,
+        'dashscope-cache',
+        voiceId,
+      );
       if (played || token !== this.requestCounter) return;
     }
 
-    // 3. Fetch studio-grade cloud TTS (Alibaba DashScope qwen3-tts-flash / MP3) & permanently cache in IndexedDB!
-    this.emit({ isLoading: true, isSpeaking: false, currentText: clean, voiceRole });
+    // 3. Fetch studio-grade Alibaba DashScope qwen3-tts-flash & permanently cache in IndexedDB!
+    this.emit({
+      isLoading: true,
+      isSpeaking: false,
+      currentText: clean,
+      voiceRole,
+      lastVoice: voiceId,
+    });
 
-    const blob = await this.fetchOrCacheBlob(clean, voiceRole, rate);
+    const result = await this.fetchOrCacheBlob(clean, voiceRole, voiceId, rate);
     if (token !== this.requestCounter) return;
 
-    if (blob) {
-      const played = await this.playBlobAudio(blob, clean, voiceRole, rate, token);
+    if (result) {
+      const played = await this.playBlobAudio(
+        result.blob,
+        clean,
+        voiceRole,
+        rate,
+        token,
+        result.provider,
+        result.voice,
+      );
       if (played || token !== this.requestCounter) return;
     }
 
-    // 4. Seamless guaranteed fallback to browser native voice
+    // 4. Seamless guaranteed fallback to browser native voice if offline/blocked
     await this.speakViaBrowserNative(clean, voiceRole, rate, token);
   }
 
@@ -550,7 +712,7 @@ class TtsAudioManager {
     return this.speak(text, {
       ...opts,
       voiceRole: 'english',
-      rate: Math.min(0.92, this.globalRate),
+      rate: opts?.rate ?? this.globalRate,
     });
   }
 
