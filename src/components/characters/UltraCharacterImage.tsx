@@ -105,9 +105,55 @@ export function UltraCharacterImage({
         )}
       </motion.div>
 
-      {/* Authentic Specium / Zeperion Beam Flash Overlay */}
+      {/* Multi-layered Specium / Zeperion Inline Battle Beam Overlay */}
       {!isKaiju && pose === 'beam' && (
-        <div className="animate-beam pointer-events-none absolute left-[55%] top-[48%] z-20 h-7 w-52 -translate-y-1/2 origin-left rounded-full bg-gradient-to-r from-white via-cyan-300 to-amber-300 shadow-[0_0_28px_#38bdf8,0_0_52px_#facc15]" />
+        <div className="pointer-events-none absolute left-[52%] top-[46%] z-20 -translate-y-1/2">
+          {/* Glowing charge ring at hands */}
+          <span
+            className="absolute -left-4 top-1/2 h-12 w-12 -translate-y-1/2 animate-ping rounded-full opacity-75"
+            style={{
+              background: `radial-gradient(circle, #ffffff 0%, ${entry?.accentHex ?? '#38BDF8'} 55%, transparent 100%)`,
+            }}
+          />
+          {/* Volumetric outer plasma + bright white core + animated wave */}
+          <svg
+            width="230"
+            height="64"
+            viewBox="0 0 230 64"
+            className="animate-beam origin-left overflow-visible"
+          >
+            <defs>
+              <linearGradient id={`beam-outer-${characterId}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="35%" stopColor={entry?.accentHex ?? '#38BDF8'} />
+                <stop offset="100%" stopColor="#FDE047" />
+              </linearGradient>
+              <filter id={`beam-glow-${characterId}`} x="-20%" y="-60%" width="140%" height="220%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <polygon
+              points="0,24 224,8 224,56 0,40"
+              fill={`url(#beam-outer-${characterId})`}
+              opacity="0.82"
+              filter={`url(#beam-glow-${characterId})`}
+            />
+            <polygon points="0,29 228,22 228,42 0,35" fill="#FFFFFF" />
+            <ellipse cx="64" cy="32" rx="6" ry="20" fill="none" stroke="#FEF08A" strokeWidth="3" opacity="0.9" />
+            <ellipse cx="136" cy="32" rx="8" ry="26" fill="none" stroke="#FFFFFF" strokeWidth="2.5" opacity="0.85" />
+            <path
+              d="M 8 32 Q 40 8 76 32 T 148 32 T 216 32"
+              fill="none"
+              stroke="#FEF08A"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
       )}
 
       {showNameTag && entry && (

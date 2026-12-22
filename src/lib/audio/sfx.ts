@@ -55,6 +55,128 @@ class SoundEffectEngine {
     fn(ctx);
   }
 
+  /** Full cinematic Ultraman / Kaiju signature move sound: charge-up shimmer -> vibrato beam -> impact star chime */
+  playSignatureMoveFx(style: 'beam' | 'electric' | 'flame' | 'sonic' | 'cheer' = 'beam') {
+    this.withActiveContext((ctx) => {
+      const now = ctx.currentTime;
+
+      if (style === 'cheer') {
+        // Joyful ascending arpeggio for friendly kaiju (Pigmon / Kanegon)
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.08;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.34);
+        });
+        return;
+      }
+
+      // Phase 1 (0.00s -> 0.40s): Iconic rising energy charge-up shimmer
+      const chargeOsc = ctx.createOscillator();
+      const chargeGain = ctx.createGain();
+      chargeOsc.type = 'sine';
+      chargeOsc.frequency.setValueAtTime(280, now);
+      chargeOsc.frequency.exponentialRampToValueAtTime(1420, now + 0.38);
+      chargeGain.gain.setValueAtTime(0.001, now);
+      chargeGain.gain.linearRampToValueAtTime(0.16, now + 0.28);
+      chargeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      chargeOsc.connect(chargeGain).connect(ctx.destination);
+      chargeOsc.start(now);
+      chargeOsc.stop(now + 0.44);
+
+      // Phase 2 (0.36s -> 1.48s): Classic Tokusatsu vibrato energy beam / thunder / sonic wave
+      const beamStart = now + 0.36;
+      const beamDur = 1.12;
+      const carrier = ctx.createOscillator();
+      const subOsc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const beamGain = ctx.createGain();
+
+      carrier.type = style === 'sonic' ? 'triangle' : 'sawtooth';
+      subOsc.type = 'sine';
+
+      const baseFreq =
+        style === 'electric' ? 760 : style === 'flame' ? 240 : style === 'sonic' ? 360 : 540;
+      carrier.frequency.setValueAtTime(baseFreq * 1.35, beamStart);
+      carrier.frequency.exponentialRampToValueAtTime(baseFreq, beamStart + 0.22);
+      carrier.frequency.linearRampToValueAtTime(baseFreq * 0.88, beamStart + beamDur);
+
+      subOsc.frequency.setValueAtTime(baseFreq * 0.5, beamStart);
+      subOsc.frequency.exponentialRampToValueAtTime(baseFreq * 0.35, beamStart + beamDur);
+
+      // Classic Showa/Heisei Ultraman beam warble (LFO vibrato ~18-26Hz)
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(style === 'electric' ? 32 : style === 'sonic' ? 14 : 22, beamStart);
+      lfoGain.gain.setValueAtTime(style === 'electric' ? 180 : 65, beamStart);
+      lfo.connect(lfoGain).connect(carrier.frequency);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(style === 'flame' ? 950 : 1850, beamStart);
+      filter.Q.setValueAtTime(1.4, beamStart);
+
+      beamGain.gain.setValueAtTime(0.001, beamStart);
+      beamGain.gain.linearRampToValueAtTime(0.22, beamStart + 0.06);
+      beamGain.gain.setValueAtTime(0.19, beamStart + beamDur - 0.35);
+      beamGain.gain.exponentialRampToValueAtTime(0.001, beamStart + beamDur);
+
+      carrier.connect(filter);
+      subOsc.connect(filter);
+      filter.connect(beamGain).connect(ctx.destination);
+
+      carrier.start(beamStart);
+      subOsc.start(beamStart);
+      lfo.start(beamStart);
+      carrier.stop(beamStart + beamDur + 0.05);
+      subOsc.stop(beamStart + beamDur + 0.05);
+      lfo.stop(beamStart + beamDur + 0.05);
+
+      // Filtered noise whoosh layer for cinematic power
+      const noiseLen = Math.floor(ctx.sampleRate * 0.9);
+      const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < noiseLen; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noiseSrc = ctx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      const noiseFilter = ctx.createBiquadFilter();
+      noiseFilter.type = 'highpass';
+      noiseFilter.frequency.setValueAtTime(1400, beamStart);
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.001, beamStart);
+      noiseGain.gain.linearRampToValueAtTime(0.08, beamStart + 0.08);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, beamStart + 0.88);
+      noiseSrc.connect(noiseFilter).connect(noiseGain).connect(ctx.destination);
+      noiseSrc.start(beamStart);
+
+      // Phase 3 (1.15s): Sparkling cosmic burst chime
+      const chimeStart = now + 1.12;
+      [880, 1318.5, 1760].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const t = chimeStart + idx * 0.055;
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.14, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
+    });
+  }
+
   /** Hero laser beam sound when answering right */
   playBeamShot() {
     this.withActiveContext((ctx) => {

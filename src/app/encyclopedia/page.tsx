@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Volume2,
   BookOpen,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { TopBar } from '@/components/shell/TopBar';
 import { UltraCharacterImage } from '@/components/characters/UltraCharacterImage';
+import { getMoveTheme, SignatureMoveOverlay } from '@/components/fx/SignatureMoveOverlay';
 import { ULTRAMAN_ENCYCLOPEDIA, type UltraEncyclopediaEntry } from '@/data/ultramanEncyclopedia';
 import { ttsClient } from '@/lib/audio/ttsClient';
 import { sfx } from '@/lib/audio/sfx';
@@ -27,7 +28,7 @@ export default function UltramanEncyclopediaPage() {
   const [tab, setTab] = useState<'ultraman' | 'kaiju'>('ultraman');
   const [selectedId, setSelectedId] = useState<string>('tiga');
   const [heroPose, setHeroPose] = useState<'idle' | 'beam' | 'cheer'>('idle');
-  const [beamBanner, setBeamBanner] = useState<string | null>(null);
+  const [ultimateEntry, setUltimateEntry] = useState<UltraEncyclopediaEntry | null>(null);
   const [solvedQuizIds, setSolvedQuizIds] = useState<string[]>([]);
   const [quizFeedback, setQuizFeedback] = useState<string | null>(null);
   const [activeStoryPara, setActiveStoryPara] = useState<number | null>(null);
@@ -45,7 +46,7 @@ export default function UltramanEncyclopediaPage() {
     setHeroPose('cheer');
     setQuizFeedback(null);
     setActiveStoryPara(null);
-    setBeamBanner(null);
+    setUltimateEntry(null);
     sfx.playTap();
     void ttsClient.speakHero(`${item.name}！${item.alias}！${item.catchphrase}`);
     window.setTimeout(() => setHeroPose('idle'), 700);
@@ -58,20 +59,17 @@ export default function UltramanEncyclopediaPage() {
       setSelectedId(first.id);
       setQuizFeedback(null);
       setActiveStoryPara(null);
-      setBeamBanner(null);
+      setUltimateEntry(null);
     }
     sfx.playTap();
   };
 
   const triggerSignatureMove = () => {
     setHeroPose('beam');
-    setBeamBanner(`⚡ ${entry.name} · ${entry.signatureMove}！`);
-    sfx.playBeamShot();
-    void ttsClient.speakHero(`${entry.name}，发射${entry.signatureMove}！${entry.catchphrase}`);
-    window.setTimeout(() => {
-      setHeroPose('idle');
-      setBeamBanner(null);
-    }, 1450);
+    setUltimateEntry(entry);
+    sfx.playSignatureMoveFx(getMoveTheme(entry).sfxStyle);
+    const verb = entry.kind === 'kaiju' ? '发动' : '发射';
+    void ttsClient.speakHero(`${entry.name}，${verb}${entry.signatureMove}！${entry.catchphrase}`);
   };
 
   const speakFullBio = () => {
@@ -137,31 +135,14 @@ export default function UltramanEncyclopediaPage() {
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-16 sm:gap-5">
       <TopBar backHref="/" backLabel="返回星海大厅" title="📚 光之国 · 奥特曼与怪兽大百科" />
 
-      {/* Fullscreen Signature Beam FX Banner */}
-      <AnimatePresence>
-        {beamBanner && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-sky-950/35 backdrop-blur-[2px]"
-          >
-            <div
-              className="animate-full-beam h-14 w-full origin-left shadow-[0_0_60px_#38bdf8,0_0_100px_#facc15]"
-              style={{
-                background: `linear-gradient(90deg, #ffffff 0%, ${entry.accentHex} 45%, #fde047 100%)`,
-              }}
-            />
-            <motion.div
-              initial={{ scale: 0.7 }}
-              animate={{ scale: 1.08 }}
-              className="absolute rounded-full border-4 border-amber-300 bg-slate-950/90 px-6 py-3 text-xl font-black text-amber-200 shadow-2xl sm:text-3xl"
-            >
-              {beamBanner}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Fullscreen Tokusatsu Signature Move Cinematic */}
+      <SignatureMoveOverlay
+        entry={ultimateEntry}
+        onComplete={() => {
+          setUltimateEntry(null);
+          setHeroPose('idle');
+        }}
+      />
 
       {/* Category Tabs */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

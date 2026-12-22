@@ -10,7 +10,8 @@ import { StarCompanionSvg } from '@/components/characters/StarCompanionSvg';
 import type { HeroPose } from '@/components/characters/LightHeroSvg';
 import { SUBJECTS } from '@/data/subjects';
 import { ALL_CHAPTERS } from '@/data/curriculum';
-import { ULTRA_BY_ID } from '@/data/ultramanEncyclopedia';
+import { ULTRA_BY_ID, type UltraEncyclopediaEntry } from '@/data/ultramanEncyclopedia';
+import { getMoveTheme, SignatureMoveOverlay } from '@/components/fx/SignatureMoveOverlay';
 import { db } from '@/lib/db/dexie';
 import { buildDailyRecommendation } from '@/lib/learning/mastery';
 import type { ChapterProgress, WrongMonsterRecord } from '@/types/learning';
@@ -26,6 +27,7 @@ export default function GalaxyHomePage() {
   const [monsters, setMonsters] = useState<WrongMonsterRecord[]>([]);
   const [heroPose, setHeroPose] = useState<HeroPose>('idle');
   const [heroBubble, setHeroBubble] = useState<string | null>(null);
+  const [activeUltimateEntry, setActiveUltimateEntry] = useState<UltraEncyclopediaEntry | null>(null);
 
   const activeHero = ULTRA_BY_ID[selectedHeroId] ?? ULTRA_BY_ID.tiga;
 
@@ -74,11 +76,11 @@ export default function GalaxyHomePage() {
 
   const handleTapHero = () => {
     setHeroPose('beam');
+    setActiveUltimateEntry(activeHero);
     const line = `${activeHero.name}！${activeHero.signatureMove}！${activeHero.catchphrase}`;
-    setHeroBubble(`⚡ ${activeHero.catchphrase}`);
-    sfx.playBeamShot();
+    setHeroBubble(`⚡ ${activeHero.signatureMove}！${activeHero.catchphrase}`);
+    sfx.playSignatureMoveFx(getMoveTheme(activeHero).sfxStyle);
     void ttsClient.speakHero(line);
-    window.setTimeout(() => setHeroPose('idle'), 1100);
   };
 
   const handleSwitchPartner = (heroId: string) => {
@@ -95,6 +97,16 @@ export default function GalaxyHomePage() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col pb-14">
       <TopBar />
+
+      {/* Fullscreen Tokusatsu Signature Move Cinematic */}
+      <SignatureMoveOverlay
+        entry={activeUltimateEntry}
+        customAvatar={profile.customHeroAvatar}
+        onComplete={() => {
+          setActiveUltimateEntry(null);
+          setHeroPose('idle');
+        }}
+      />
 
       {/* Interactive Ultraman Command Deck */}
       <section className="cosmic-card relative mb-4 overflow-hidden rounded-3xl p-4 sm:mb-6 sm:rounded-[2rem] sm:p-6">
