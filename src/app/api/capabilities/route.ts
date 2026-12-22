@@ -1,0 +1,49 @@
+import { NextResponse } from 'next/server';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const runtime = 'nodejs';
+
+export async function GET() {
+  const provider = (process.env.TTS_PROVIDER || 'edge').toLowerCase();
+
+  let ttsReady = true;
+  let ttsLabel = '微软 Edge 神经网络语音（免 Key 默认）';
+  if (provider === 'dashscope') {
+    ttsReady = Boolean(process.env.DASHSCOPE_API_KEY);
+    ttsLabel = `阿里云百炼 (${process.env.DASHSCOPE_TTS_MODEL || 'qwen3-tts-flash'})`;
+  } else if (provider === 'openai') {
+    ttsReady = Boolean(process.env.TTS_API_KEY);
+    ttsLabel = `OpenAI 兼容 TTS (${process.env.TTS_MODEL || 'tts-1'})`;
+  } else if (provider === 'azure') {
+    ttsReady = Boolean(process.env.AZURE_SPEECH_KEY);
+    ttsLabel = `Azure Speech (${process.env.AZURE_SPEECH_REGION || 'eastasia'})`;
+  }
+
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
+
+  const sampleHanziPath = path.join(process.cwd(), 'node_modules', 'hanzi-writer-data', '日.json');
+  const localHanziDataReady = fs.existsSync(sampleHanziPath);
+
+  return NextResponse.json({
+    ok: true,
+    capabilities: {
+      tts: {
+        provider,
+        label: ttsLabel,
+        configured: ttsReady,
+        fallbackAvailable: true,
+      },
+      supabase: {
+        configured: supabaseConfigured,
+        mode: supabaseConfigured ? 'cloud-ready' : 'local-first',
+      },
+      hanziStrokeData: {
+        localReady: localHanziDataReady,
+      },
+    },
+    timestamp: new Date().toISOString(),
+  });
+}

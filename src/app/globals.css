@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+:root {
+  --cosmos-bg-top: #090e23;
+  --cosmos-bg-mid: #121b3d;
+  --cosmos-bg-bot: #1a1744;
+  --paper-warm: #fffbf2;
+  --paper-border: #f3e5c7;
+  --hero-red: #ef4444;
+  --hero-blue: #38bdf8;
+  --hero-gold: #facc15;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+  font-family: "PingFang SC", "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Microsoft YaHei", "Nunito", system-ui, -apple-system, sans-serif;
+  background: radial-gradient(circle at 20% 15%, #1d2d66 0%, var(--cosmos-bg-mid) 42%, var(--cosmos-bg-top) 100%);
+  color: #f8fafc;
+}
+
+/* Safe area utilities for iPad PWA standalone mode */
+.safe-pad {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Warm eye-care paper surface for tracing, drawing & storybooks */
+.eye-care-paper {
+  background: var(--paper-warm);
+  border: 3px solid var(--paper-border);
+  color: #1e293b;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Cosmic glass card */
+.cosmic-card {
+  background: linear-gradient(155deg, rgba(30, 41, 82, 0.82), rgba(15, 23, 52, 0.92));
+  border: 1.5px solid rgba(125, 211, 252, 0.25);
+  box-shadow: 0 12px 32px rgba(3, 7, 24, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+}
+
+/* Kid-friendly chunky tactile button */
+.kid-btn {
+  min-height: 56px;
+  min-width: 56px;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.kid-btn:active {
+  transform: scale(0.95) translateY(2px);
+}
+
+/* Drawing & tracing canvas lock */
+.touch-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Starry twinkle animation */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+.animate-twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.2s ease-in-out infinite;
+}
+
+@keyframes timerPulseRed {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85), 0 0 24px rgba(239, 68, 68, 0.9); opacity: 1; }
+  50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0), 0 0 8px rgba(239, 68, 68, 0.4); opacity: 0.55; }
+}
+
+.timer-blink-red {
+  animation: timerPulseRed 0.85s ease-in-out infinite;
+}
+
+@keyframes beamFlash {
+  0% { transform: scaleX(0.05); opacity: 0.9; }
+  45% { transform: scaleX(1.05); opacity: 1; }
+  100% { transform: scaleX(1.2); opacity: 0; }
+}
+
+.animate-beam {
+  animation: beamFlash 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

@@ -1,0 +1,146 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Eye, Sparkles, ShieldCheck } from 'lucide-react';
+import { useAppStore } from '@/store/useAppStore';
+import { LightHeroSvg } from '@/components/characters/LightHeroSvg';
+
+export function ColorTimerBadge() {
+  const { profile, todaySeconds, bonusMinutesToday, timerState } = useAppStore();
+  const limitSeconds = (profile.dailyLimitMinutes + bonusMinutesToday) * 60;
+  const remaining = Math.max(0, limitSeconds - todaySeconds);
+  const mins = Math.floor(remaining / 60);
+  const secs = remaining % 60;
+
+  const isWarning = timerState === 'warning';
+  const isResting = timerState === 'resting';
+
+  return (
+    <div
+      title="胸口护眼光之计时器"
+      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold transition-colors ${
+        isResting
+          ? 'border-red-400 bg-red-950/80 text-red-200'
+          : isWarning
+            ? 'border-amber-400 bg-amber-950/70 text-amber-200'
+            : 'border-sky-400/40 bg-slate-900/75 text-sky-100'
+      }`}
+    >
+      <span
+        className={`h-3.5 w-3.5 rounded-full ${
+          isResting
+            ? 'timer-blink-red bg-red-500'
+            : isWarning
+              ? 'animate-pulse bg-amber-400 shadow-[0_0_10px_#facc15]'
+              : 'bg-sky-400 shadow-[0_0_10px_#38bdf8]'
+        }`}
+      />
+      <span className="tabular-nums">
+        {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+      </span>
+    </div>
+  );
+}
+
+export function ColorTimerRestModal() {
+  const { timerState, profile, finishRestBreak, extendEyeCareTime } = useAppStore();
+  const [restCountdown, setRestCountdown] = useState(20);
+  const [parentAnswer, setParentAnswer] = useState('');
+  const [showParentUnlock, setShowParentUnlock] = useState(false);
+
+  useEffect(() => {
+    if (timerState !== 'resting') {
+      setRestCountdown(20);
+      setShowParentUnlock(false);
+      setParentAnswer('');
+      return;
+    }
+    const id = window.setInterval(() => {
+      setRestCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerState]);
+
+  if (timerState !== 'resting') return null;
+
+  const handleParentExtend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (parentAnswer.trim() === '56') {
+      extendEyeCareTime(10);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 p-4 backdrop-blur-md">
+      <div className="cosmic-card max-w-xl rounded-3xl p-8 text-center">
+        <div className="mx-auto mb-3 flex justify-center">
+          <LightHeroSvg
+            pose="encourage"
+            timerWarning
+            customAvatar={profile.customHeroAvatar}
+            size={140}
+          />
+        </div>
+        <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-red-500/20 px-4 py-1 text-sm font-bold text-red-300">
+          <Eye className="h-4 w-4" />
+          光之计时器闪烁中 · 护眼能量补充
+        </div>
+        <h2 className="mb-2 text-2xl font-extrabold text-amber-300">
+          光之战士该休息眼睛啦！
+        </h2>
+        <p className="mb-6 text-base leading-relaxed text-slate-200">
+          今天已经专注学习了 {profile.dailyLimitMinutes} 分钟，非常棒！
+          现在请站起来看看窗外的绿树或远处，喝一口温水，等能量充满后再出发吧。
+        </p>
+
+        {restCountdown > 0 ? (
+          <div className="mb-5 rounded-2xl bg-slate-900/80 p-4">
+            <div className="text-xs text-sky-300">20秒远眺护眼倒计时</div>
+            <div className="mt-1 text-4xl font-black tabular-nums text-emerald-400">
+              {restCountdown} 秒
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={finishRestBreak}
+            className="kid-btn mb-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-sky-400 px-6 py-4 text-xl font-black text-slate-950 shadow-lg"
+          >
+            <Sparkles className="h-6 w-6" />
+            我看完远处啦！能量满格继续出发 (+10分钟)
+          </button>
+        )}
+
+        <div className="mt-2">
+          {!showParentUnlock ? (
+            <button
+              type="button"
+              onClick={() => setShowParentUnlock(true)}
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 underline hover:text-slate-200"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              家长提前续时 +10 分钟
+            </button>
+          ) : (
+            <form onSubmit={handleParentExtend} className="mt-3 flex items-center justify-center gap-2">
+              <span className="text-sm text-slate-300">家长验证：7 × 8 =</span>
+              <input
+                type="number"
+                value={parentAnswer}
+                onChange={(e) => setParentAnswer(e.target.value)}
+                className="w-20 rounded-xl border border-sky-400/50 bg-slate-900 px-3 py-1.5 text-center text-white"
+                placeholder="?"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-sky-500 px-4 py-1.5 text-sm font-bold text-slate-950"
+              >
+                确认续时
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
