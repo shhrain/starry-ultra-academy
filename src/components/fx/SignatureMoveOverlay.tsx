@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { UltraEncyclopediaEntry } from '@/data/ultramanEncyclopedia';
 import { getMoveTheme, type MoveThemeConfig } from '@/components/fx/moveThemes';
 import { renderArchetypeFrame, type FxParticle } from '@/components/fx/renderMoveCanvas';
+import { CHARACTER_AUDIO_SPECS } from '@/lib/audio/characterVoiceBank';
 
 export { getMoveTheme };
 
@@ -14,7 +15,7 @@ interface SignatureMoveOverlayProps {
   onComplete: () => void;
 }
 
-const TOTAL_DURATION_MS = 2400;
+const TOTAL_DURATION_MS = 3500;
 
 function HeroCutInStage({
   entry,
@@ -235,6 +236,7 @@ export function SignatureMoveOverlay({
   }, [entry]);
 
   const theme = entry ? getMoveTheme(entry) : null;
+  const audioSpec = entry ? CHARACTER_AUDIO_SPECS[entry.id] : null;
   const heroSrc = customAvatar || entry?.imageUrl;
 
   return (
@@ -319,8 +321,13 @@ export function SignatureMoveOverlay({
                       {entry.signatureMove}！
                     </div>
                     <div className="mt-1 text-xs font-bold text-sky-100/90 sm:text-sm">
-                      “{entry.catchphrase}”
+                      “{audioSpec?.battleLine ?? entry.catchphrase}”
                     </div>
+                    {audioSpec && (
+                      <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                        🔊 {audioSpec.voiceTag}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

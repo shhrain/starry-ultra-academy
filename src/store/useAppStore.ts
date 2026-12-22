@@ -12,6 +12,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncWithSupabase } from '@/lib/supabase/sync';
 import { ttsClient, type VoiceMode } from '@/lib/audio/ttsClient';
 import { sfx } from '@/lib/audio/sfx';
+import { characterVoiceBank } from '@/lib/audio/characterVoiceBank';
 
 export type TimerState = 'normal' | 'warning' | 'resting';
 
@@ -212,6 +213,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const next = !get().muted;
     ttsClient.setMuted(next);
     sfx.setMuted(next);
+    characterVoiceBank.setMuted(next);
     set({ muted: next });
   },
 
@@ -235,13 +237,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     let nextTimerState: TimerState = 'normal';
     if (remaining <= 0) {
       nextTimerState = 'resting';
-      sfx.playTimerBlink();
+      characterVoiceBank.playRealColorTimer();
       void ttsClient.speakHero(
         '嘀咚嘀咚！胸口的光之计时器闪烁啦！光之战士要去看看远处、喝口水补充能量哦！',
       );
     } else if (remaining <= 120) {
       if (state.timerState === 'normal') {
-        sfx.playTimerBlink();
+        characterVoiceBank.playRealColorTimer();
       }
       nextTimerState = 'warning';
     }

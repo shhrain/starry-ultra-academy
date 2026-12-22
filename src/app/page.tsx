@@ -18,6 +18,7 @@ import type { ChapterProgress, WrongMonsterRecord } from '@/types/learning';
 import { useAppStore } from '@/store/useAppStore';
 import { sfx } from '@/lib/audio/sfx';
 import { ttsClient } from '@/lib/audio/ttsClient';
+import { CHARACTER_AUDIO_SPECS, characterVoiceBank } from '@/lib/audio/characterVoiceBank';
 
 const PARTNER_HERO_IDS = ['tiga', 'zero', 'z', 'taro', 'blazar'] as const;
 
@@ -77,10 +78,9 @@ export default function GalaxyHomePage() {
   const handleTapHero = () => {
     setHeroPose('beam');
     setActiveUltimateEntry(activeHero);
-    const line = `${activeHero.name}！${activeHero.signatureMove}！${activeHero.catchphrase}`;
-    setHeroBubble(`⚡ ${activeHero.signatureMove}！${activeHero.catchphrase}`);
-    sfx.playSignatureMoveFx(getMoveTheme(activeHero).sfxStyle);
-    void ttsClient.speakHero(line);
+    const spec = CHARACTER_AUDIO_SPECS[activeHero.id];
+    setHeroBubble(`⚡ ${spec?.battleLine ?? activeHero.catchphrase}`);
+    void characterVoiceBank.playUltimate(activeHero.id, getMoveTheme(activeHero).sfxStyle);
   };
 
   const handleSwitchPartner = (heroId: string) => {
@@ -103,6 +103,7 @@ export default function GalaxyHomePage() {
         entry={activeUltimateEntry}
         customAvatar={profile.customHeroAvatar}
         onComplete={() => {
+          characterVoiceBank.stopAll();
           setActiveUltimateEntry(null);
           setHeroPose('idle');
         }}

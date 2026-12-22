@@ -20,6 +20,7 @@ import { getMoveTheme, SignatureMoveOverlay } from '@/components/fx/SignatureMov
 import { ULTRAMAN_ENCYCLOPEDIA, type UltraEncyclopediaEntry } from '@/data/ultramanEncyclopedia';
 import { ttsClient } from '@/lib/audio/ttsClient';
 import { sfx } from '@/lib/audio/sfx';
+import { characterVoiceBank } from '@/lib/audio/characterVoiceBank';
 import { db, enqueueSync } from '@/lib/db/dexie';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -67,9 +68,7 @@ export default function UltramanEncyclopediaPage() {
   const triggerSignatureMove = () => {
     setHeroPose('beam');
     setUltimateEntry(entry);
-    sfx.playSignatureMoveFx(getMoveTheme(entry).sfxStyle);
-    const verb = entry.kind === 'kaiju' ? '发动' : '发射';
-    void ttsClient.speakHero(`${entry.name}，${verb}${entry.signatureMove}！${entry.catchphrase}`);
+    void characterVoiceBank.playUltimate(entry.id, getMoveTheme(entry).sfxStyle);
   };
 
   const speakFullBio = () => {
@@ -139,6 +138,7 @@ export default function UltramanEncyclopediaPage() {
       <SignatureMoveOverlay
         entry={ultimateEntry}
         onComplete={() => {
+          characterVoiceBank.stopAll();
           setUltimateEntry(null);
           setHeroPose('idle');
         }}

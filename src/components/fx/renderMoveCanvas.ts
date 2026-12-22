@@ -360,7 +360,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
     // =========================================================================
     case 'tiga_zeperion': {
       // Rising "children's golden light" sparkles across the whole screen
-      if (elapsed < 1750 && Math.random() < 0.9) {
+      if (elapsed < duration - 650 && Math.random() < 0.9) {
         particles.push({
           x: Math.random() * w,
           y: h - 10,
@@ -473,7 +473,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         const by = cy + Math.sin(leadA * 2 * sign) * ry * 0.72;
         drawSluggerBlade(ctx, bx, by, 1.35, elapsed * 0.025 * sign, color, '#FFFFFF');
 
-        if (elapsed < 1650) {
+        if (elapsed < duration - 700) {
           particles.push({
             x: bx,
             y: by,
@@ -652,7 +652,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         ctx.stroke();
       }
 
-      if (elapsed < 1700) {
+      if (elapsed < duration - 650) {
         for (let k = 0; k < 3; k += 1) {
           const ang = Math.random() * Math.PI * 2;
           const spd = 7 + Math.random() * 12;
@@ -1093,7 +1093,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       }
 
       // Flying seismic rocks shaken loose across the ground
-      if (elapsed < 1750 && Math.random() < 0.7) {
+      if (elapsed < duration - 650 && Math.random() < 0.7) {
         particles.push({
           x: ox + 80 + Math.random() * (w * 0.7),
           y: h * 0.74,
@@ -1143,7 +1143,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       drawSnowflake(ctx, targetX, targetY, snowR, elapsed * 0.004, '#ECFEFF', fadeOut);
       drawSnowflake(ctx, targetX, targetY, snowR * 0.58, -elapsed * 0.008, '#67E8F9', fadeOut);
 
-      if (elapsed < 1750 && Math.random() < 0.85) {
+      if (elapsed < duration - 650 && Math.random() < 0.85) {
         particles.push({
           x: Math.random() * w,
           y: Math.random() * h * 0.8,
@@ -1210,7 +1210,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         ctx.arc(fx, fy, orbR * 1.45, 0, Math.PI * 2);
         ctx.fill();
 
-        if (elapsed < 1680) {
+        if (elapsed < duration - 700) {
           particles.push({
             x: fx - 24,
             y: fy + (Math.random() - 0.5) * 32,
@@ -1292,7 +1292,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
     // 15. 皮古蒙 · 友善爱心彩虹泡泡音符雨（温馨可爱，零攻击光柱）
     // =========================================================================
     case 'pigmon_heart_bubbles': {
-      if (elapsed < 1850) {
+      if (elapsed < duration - 550) {
         const pastel = ['#FB7185', '#F472B6', '#FDE047', '#38BDF8', '#A78BFA', '#34D399'];
         for (let k = 0; k < 2; k += 1) {
           const r = Math.random();
@@ -1334,7 +1334,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
     case 'kanegon_coin_fountain': {
       const cx = w * 0.5;
       const cy = h * 0.48;
-      if (elapsed < 1750) {
+      if (elapsed < duration - 650) {
         for (let k = 0; k < 3; k += 1) {
           particles.push({
             x: cx + (Math.random() - 0.5) * 40,

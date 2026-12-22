@@ -52,6 +52,9 @@ import type {
 import { useAppStore } from '@/store/useAppStore';
 import { ttsClient } from '@/lib/audio/ttsClient';
 import { sfx } from '@/lib/audio/sfx';
+import { ULTRAMAN_ENCYCLOPEDIA } from '@/data/ultramanEncyclopedia';
+import { CHARACTER_AUDIO_SPECS, characterVoiceBank } from '@/lib/audio/characterVoiceBank';
+import { getMoveTheme } from '@/components/fx/moveThemes';
 
 type ParentTab = 'overview' | 'knowledge' | 'mistakes' | 'settings' | 'sync';
 
@@ -117,6 +120,8 @@ export default function ParentPortalPage() {
   const [roleVoices, setRoleVoices] = useState<Record<VoiceRole, string>>(() => ({
     ...DEFAULT_ROLE_VOICES,
   }));
+  const [selectedAudioHeroId, setSelectedAudioHeroId] = useState<string>('tiga');
+  const [customAudioIds, setCustomAudioIds] = useState<string[]>([]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -139,6 +144,7 @@ export default function ParentPortalPage() {
   useEffect(() => {
     setIsSecureCtx(typeof window !== 'undefined' && Boolean(window.isSecureContext));
     setRoleVoices(ttsClient.getRoleVoices());
+    void characterVoiceBank.listCustomAudioIds().then(setCustomAudioIds);
     void fetch('/api/capabilities')
       .then((r) => r.json())
       .then((data: { capabilities?: CapabilitiesPayload }) => {
@@ -1099,6 +1105,86 @@ export default function ParentPortalPage() {
                 >
                   {capabilities?.supabase.configured ? '云端已配置' : '本地优先模式'}
                 </span>
+              </div>
+            </div>
+
+            {/* Built-in 16 Character Ultimate Audio Library & Custom MP3 Override */}
+            <div className="mt-2 rounded-2xl border border-amber-400/30 bg-slate-900/80 p-3.5">
+              <div className="text-xs font-black text-amber-300">
+                ⚡ 16 位奥特曼/怪兽必杀技内置原声库（0延迟、不耗 AI 额度）
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                已内置 10 段特摄原版战吼/怪兽咆哮音效 + 16 套角色专属静态台词语音；您也可随时导入电视原声 MP3 替换任意角色！
+              </p>
+
+              <div className="mt-2.5 flex flex-col gap-2">
+                <select
+                  value={selectedAudioHeroId}
+                  onChange={(e) => setSelectedAudioHeroId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-white"
+                >
+                  {ULTRAMAN_ENCYCLOPEDIA.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}（{u.signatureMove}）
+                      {customAudioIds.includes(u.id) ? ' · 已自定义原声' : ''}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="rounded-xl bg-slate-950/75 px-3 py-2 text-[11px] text-sky-200">
+                  台词：“{CHARACTER_AUDIO_SPECS[selectedAudioHeroId]?.battleLine}”
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const entry = ULTRAMAN_ENCYCLOPEDIA.find((u) => u.id === selectedAudioHeroId);
+                      if (!entry) return;
+                      sfx.unlock();
+                      void characterVoiceBank.playUltimate(
+                        entry.id,
+                        getMoveTheme(entry).sfxStyle,
+                      );
+                    }}
+                    className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950"
+                  >
+                    🔊 试听当前必杀原声
+                  </button>
+
+                  <label className="cursor-pointer rounded-xl bg-sky-500/20 px-3.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/35">
+                    📂 导入自定义原声 MP3/WAV
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        await characterVoiceBank.saveCustomAudio(selectedAudioHeroId, file);
+                        const ids = await characterVoiceBank.listCustomAudioIds();
+                        setCustomAudioIds(ids);
+                        showToast(`已为该角色绑定自定义原声音频（${file.name}）！`);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+
+                  {customAudioIds.includes(selectedAudioHeroId) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await characterVoiceBank.clearCustomAudio(selectedAudioHeroId);
+                        const ids = await characterVoiceBank.listCustomAudioIds();
+                        setCustomAudioIds(ids);
+                        showToast('已恢复为系统内置原声');
+                      }}
+                      className="rounded-xl bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-200"
+                    >
+                      恢复内置
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
