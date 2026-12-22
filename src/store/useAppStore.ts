@@ -43,16 +43,44 @@ interface AppState {
   setSpeechRate: (rate: number) => void;
   tickTimer: () => void;
   extendEyeCareTime: (minutes: number) => void;
+  resetTodayTimer: () => void;
   finishRestBreak: () => void;
   triggerSync: () => Promise<void>;
 }
 
-function getTodayStorageKey(profileId: string): string {
+function getTodayDateString(): string {
   const d = new Date();
-  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate(),
   ).padStart(2, '0')}`;
-  return `starry-timer:${profileId}:${ymd}`;
+}
+
+function getTodayStorageKey(profileId: string): string {
+  return `starry-timer:${profileId}:${getTodayDateString()}`;
+}
+
+function getTodayBonusStorageKey(profileId: string): string {
+  return `starry-timer-bonus:${profileId}:${getTodayDateString()}`;
+}
+
+function readStoredInt(key: string): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(key);
+    const val = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeStoredInt(key: string, value: number) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, String(Math.max(0, Math.round(value))));
+  } catch {
+    // Ignore private-mode quota issues
+  }
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -83,11 +111,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       const active =
         allProfiles.find((p) => p.id === savedId) ?? allProfiles[0] ?? (await ensureDefaultProfile());
 
-      let todaySeconds = 0;
-      if (typeof window !== 'undefined') {
-        const raw = window.localStorage.getItem(getTodayStorageKey(active.id));
-        todaySeconds = raw ? Number.parseInt(raw, 10) || 0 : 0;
-      }
+      const todaySeconds = readStoredInt(getTodayStorageKey(active.id));
+      const bonusMinutesToday = readStoredInt(getTodayBonusStorageKey(active.id));
 
       const escapedMonsterCount = await db.wrongMonsters
         .where('[profileId+status]')
@@ -111,6 +136,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         selectedHeroId: savedHero,
         voiceMode: ttsClient.getVoiceMode(),
         todaySeconds,
+        bonusMinutesToday,
         escapedMonsterCount,
         syncState: isSupabaseConfigured() ? 'idle' : 'local_only',
       });
@@ -140,17 +166,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('starry-active-profile', target.id);
     }
-    const raw =
-      typeof window !== 'undefined'
-        ? window.localStorage.getItem(getTodayStorageKey(target.id))
-        : null;
-    const todaySeconds = raw ? Number.parseInt(raw, 10) || 0 : 0;
+    const todaySeconds = readStoredInt(getTodayStorageKey(target.id));
+    const bonusMinutesToday = readStoredInt(getTodayBonusStorageKey(target.id));
     const monsters = await db.wrongMonsters.where('profileId').equals(target.id).toArray();
     set({
       activeProfileId: target.id,
       profile: target,
       todaySeconds,
-      bonusMinutesToday: 0,
+      bonusMinutesToday,
       timerState: 'normal',
       escapedMonsterCount: monsters.filter((m) => m.status === 'escaped').length,
     });
@@ -201,6 +224,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   tickTimer: () => {
     const state = get();
     if (!state.audioUnlocked || state.timerState === 'resting') return;
+    // Pause eye-care countdown while tab is backgrounded or parent is inside /parent settings
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/parent')) return;
+
     const nextSeconds = state.todaySeconds + 1;
     const limitSeconds = (state.profile.dailyLimitMinutes + state.bonusMinutesToday) * 60;
     const remaining = limitSeconds - nextSeconds;
@@ -219,27 +246,49 @@ export const useAppStore = create<AppState>((set, get) => ({
       nextTimerState = 'warning';
     }
 
-    if (typeof window !== 'undefined' && nextSeconds % 5 === 0) {
-      window.localStorage.setItem(getTodayStorageKey(state.activeProfileId), String(nextSeconds));
+    if (nextSeconds % 5 === 0 || remaining <= 0) {
+      writeStoredInt(getTodayStorageKey(state.activeProfileId), nextSeconds);
     }
 
     set({ todaySeconds: nextSeconds, timerState: nextTimerState });
   },
 
   extendEyeCareTime: (minutes: number) => {
-    set((s) => ({
-      bonusMinutesToday: s.bonusMinutesToday + minutes,
-      timerState: 'normal',
-    }));
+    const safeMinutes = Math.max(1, Math.round(minutes));
+    set((s) => {
+      // Guarantee the new limit is ALWAYS at least (todaySeconds + safeMinutes*60),
+      // even if todaySeconds exceeded dailyLimitMinutes before/after reload!
+      const currentLimitSec = (s.profile.dailyLimitMinutes + s.bonusMinutesToday) * 60;
+      const targetLimitSec = Math.max(currentLimitSec, s.todaySeconds) + safeMinutes * 60;
+      const nextBonus = Math.max(
+        0,
+        Math.ceil(targetLimitSec / 60) - s.profile.dailyLimitMinutes,
+      );
+      writeStoredInt(getTodayBonusStorageKey(s.activeProfileId), nextBonus);
+      writeStoredInt(getTodayStorageKey(s.activeProfileId), s.todaySeconds);
+      return {
+        bonusMinutesToday: nextBonus,
+        timerState: 'normal',
+      };
+    });
+    sfx.playStarCollect();
+  },
+
+  resetTodayTimer: () => {
+    set((s) => {
+      writeStoredInt(getTodayStorageKey(s.activeProfileId), 0);
+      writeStoredInt(getTodayBonusStorageKey(s.activeProfileId), 0);
+      return {
+        todaySeconds: 0,
+        bonusMinutesToday: 0,
+        timerState: 'normal',
+      };
+    });
     sfx.playStarCollect();
   },
 
   finishRestBreak: () => {
-    set((s) => ({
-      bonusMinutesToday: s.bonusMinutesToday + 10,
-      timerState: 'normal',
-    }));
-    sfx.playStarCollect();
+    get().extendEyeCareTime(10);
     void ttsClient.speakHero('能量补充完毕！我们继续星际探险吧！');
   },
 

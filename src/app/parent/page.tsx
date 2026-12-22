@@ -74,6 +74,10 @@ export default function ParentPortalPage() {
     setSpeechRate,
     voiceMode,
     setVoiceMode,
+    todaySeconds,
+    bonusMinutesToday,
+    extendEyeCareTime,
+    resetTodayTimer,
     syncState,
     syncMessage,
     triggerSync,
@@ -783,6 +787,34 @@ export default function ParentPortalPage() {
                     {m} 分钟
                   </button>
                 ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900/80 px-3 py-2 text-xs">
+                <span className="text-slate-300">
+                  今日已学 <strong className="text-amber-300">{Math.round(todaySeconds / 60)}</strong> /{' '}
+                  <strong className="text-sky-300">{profile.dailyLimitMinutes + bonusMinutesToday}</strong> 分钟
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      extendEyeCareTime(15);
+                      showToast('已为今日护眼计时续时 +15 分钟（刷新不丢失）！');
+                    }}
+                    className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200 hover:bg-emerald-500/35"
+                  >
+                    +15分钟续时
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetTodayTimer();
+                      showToast('已重置今日护眼计时器为 0 分钟！');
+                    }}
+                    className="rounded-lg bg-slate-800 px-2.5 py-1 font-bold text-sky-200 hover:bg-slate-700"
+                  >
+                    重置今日计时
+                  </button>
+                </div>
               </div>
             </div>
 
