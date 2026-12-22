@@ -136,6 +136,8 @@ export function exportBackupJson(bundle: Omit<BackupBundle, 'schemaVersion' | 'a
     studySessions: bundle.studySessions,
     artworks: bundle.artworks,
     customChapters: bundle.customChapters,
+    answerRecords: bundle.answerRecords ?? [],
+    dailyPlans: bundle.dailyPlans ?? [],
   });
 
   return JSON.stringify(payload, null, 2);
@@ -161,6 +163,8 @@ export function parseBackupJson(rawJson: string): BackupBundle {
     studySessions: Array.isArray(parsed.studySessions) ? parsed.studySessions : [],
     artworks: Array.isArray(parsed.artworks) ? parsed.artworks : [],
     customChapters: Array.isArray(parsed.customChapters) ? parsed.customChapters : [],
+    answerRecords: Array.isArray(parsed.answerRecords) ? parsed.answerRecords : [],
+    dailyPlans: Array.isArray(parsed.dailyPlans) ? parsed.dailyPlans : [],
   });
 }
 

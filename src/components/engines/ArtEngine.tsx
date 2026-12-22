@@ -22,7 +22,12 @@ import {
 } from '@/data/curriculum/art';
 import { sfx } from '@/lib/audio/sfx';
 import { ttsClient } from '@/lib/audio/ttsClient';
-import { saveArtwork } from '@/lib/db/dexie';
+import {
+  clearLessonDraft,
+  getLessonDraft,
+  saveArtwork,
+  saveLessonDraft,
+} from '@/lib/db/dexie';
 import { useAppStore } from '@/store/useAppStore';
 
 interface ArtEngineProps {
@@ -146,6 +151,20 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
 
     if (chapter.mode === 'free') {
       initCanvasSurface();
+      void getLessonDraft(activeProfileId, chapter.id).then((draft) => {
+        if (draft?.canvasDraftDataUrl && canvasRef.current) {
+          const img = new Image();
+          img.onload = () => {
+            const ctx = canvasRef.current?.getContext('2d');
+            if (ctx && canvasRef.current) {
+              ctx.drawImage(img, 0, 0, canvasRef.current.width, canvasRef.current.height);
+              historyRef.current = [draft.canvasDraftDataUrl!];
+              setSavedNotice('✨ 已自动恢复上次未画完的草稿！');
+            }
+          };
+          img.src = draft.canvasDraftDataUrl;
+        }
+      });
       void ttsClient.speakGuide('拿起魔法彩虹笔或光之贴纸，画一幅属于你的星空故事画吧！');
     } else if (chapter.mode === 'guided') {
       initCanvasSurface();
@@ -237,8 +256,27 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
     if (!drawingRef.current || !canvasRef.current) return;
     drawingRef.current = false;
     lastPosRef.current = null;
-    historyRef.current.push(canvasRef.current.toDataURL('image/png'));
+    const snap = canvasRef.current.toDataURL('image/png');
+    historyRef.current.push(snap);
     if (historyRef.current.length > 20) historyRef.current.shift();
+    if (chapter.mode === 'free' || chapter.mode === 'guided') {
+      void saveLessonDraft({
+        id: `${activeProfileId}:${chapter.id}`,
+        profileId: activeProfileId,
+        chapterId: chapter.id,
+        subject: 'art',
+        step: 'practice',
+        lessonIndex: 0,
+        teachIndex: 0,
+        activityIndex: 0,
+        correctCount: 0,
+        independentCount: 0,
+        totalCompleted: 0,
+        elapsedSeconds: 0,
+        canvasDraftDataUrl: snap,
+        updatedAt: new Date().toISOString(),
+      });
+    }
   };
 
   const handleUndo = () => {
@@ -270,6 +308,7 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
       mode: chapter.mode === 'guided' ? 'guided' : 'free',
       dataUrl,
     });
+    await clearLessonDraft(activeProfileId, chapter.id);
     sfx.playVictoryFanfare();
     setSavedNotice('已收藏进「我的光之基地 · 星空画廊」！');
     void ttsClient.speakHero('太惊艳啦！你的大作已经收藏进星空画廊咯！');

@@ -3,18 +3,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Rocket, Star, Sparkles, Volume2, ShieldAlert, Trophy, Zap } from 'lucide-react';
+import { Star, Volume2, ShieldAlert, Trophy, Zap, Sparkles } from 'lucide-react';
 import { TopBar } from '@/components/shell/TopBar';
 import { UltraCharacterImage } from '@/components/characters/UltraCharacterImage';
 import { StarCompanionSvg } from '@/components/characters/StarCompanionSvg';
 import type { HeroPose } from '@/components/characters/LightHeroSvg';
+import { DailyMissionBoard } from '@/components/home/DailyMissionBoard';
 import { SUBJECTS } from '@/data/subjects';
 import { ALL_CHAPTERS } from '@/data/curriculum';
 import { ULTRA_BY_ID, type UltraEncyclopediaEntry } from '@/data/ultramanEncyclopedia';
 import { getMoveTheme, SignatureMoveOverlay } from '@/components/fx/SignatureMoveOverlay';
-import { db } from '@/lib/db/dexie';
-import { buildDailyRecommendation } from '@/lib/learning/mastery';
-import type { ChapterProgress, WrongMonsterRecord } from '@/types/learning';
+import { db, getOrBuildTodayPlan } from '@/lib/db/dexie';
+import { getDueReviewMonsters } from '@/lib/engine/reviewEngine';
+import type { ChapterProgress, DailyPlanRecord, WrongMonsterRecord } from '@/types/learning';
 import { useAppStore } from '@/store/useAppStore';
 import { sfx } from '@/lib/audio/sfx';
 import { ttsClient } from '@/lib/audio/ttsClient';
@@ -22,10 +23,18 @@ import { CHARACTER_AUDIO_SPECS, characterVoiceBank } from '@/lib/audio/character
 
 const PARTNER_HERO_IDS = ['tiga', 'zero', 'z', 'taro', 'blazar'] as const;
 
+function getHeroRankLabel(crystals: number): string {
+  if (crystals >= 280) return '👑 银河光之总队长';
+  if (crystals >= 150) return '🌟 宇宙精英奥特战士';
+  if (crystals >= 60) return '⚡ 光之守护队员';
+  return '✨ 星辉见习小战士';
+}
+
 export default function GalaxyHomePage() {
   const { activeProfileId, profile, hydrated, selectedHeroId, setSelectedHeroId } = useAppStore();
   const [progresses, setProgresses] = useState<ChapterProgress[]>([]);
   const [monsters, setMonsters] = useState<WrongMonsterRecord[]>([]);
+  const [dailyPlan, setDailyPlan] = useState<DailyPlanRecord | null>(null);
   const [heroPose, setHeroPose] = useState<HeroPose>('idle');
   const [heroBubble, setHeroBubble] = useState<string | null>(null);
   const [activeUltimateEntry, setActiveUltimateEntry] = useState<UltraEncyclopediaEntry | null>(null);
@@ -36,44 +45,51 @@ export default function GalaxyHomePage() {
     if (!hydrated) return;
     let active = true;
     void (async () => {
-      const [pList, mList] = await Promise.all([
+      const [pList, mList, plan] = await Promise.all([
         db.chapterProgress.where('profileId').equals(activeProfileId).toArray(),
         db.wrongMonsters.where('profileId').equals(activeProfileId).toArray(),
+        getOrBuildTodayPlan(activeProfileId),
       ]);
       if (!active) return;
       setProgresses(pList);
       setMonsters(mList);
+      setDailyPlan(plan);
     })();
     return () => {
       active = false;
     };
-  }, [activeProfileId, hydrated]);
+  }, [activeProfileId, hydrated, profile.pausedChapterIds, profile.pausedSubjectIds, profile.stage2Unlocked]);
 
-  const daily = useMemo(
-    () =>
-      buildDailyRecommendation(
-        ALL_CHAPTERS,
-        progresses,
-        monsters,
-        profile.stage2Unlocked,
-      ),
-    [progresses, monsters, profile.stage2Unlocked],
+  const dueMonsterCount = useMemo(() => getDueReviewMonsters(monsters).length, [monsters]);
+
+  const visibleSubjects = useMemo(
+    () => SUBJECTS.filter((s) => !(profile.pausedSubjectIds ?? []).includes(s.id)),
+    [profile.pausedSubjectIds],
   );
 
   const subjectStarStats = useMemo(() => {
     const map: Record<string, { earned: number; max: number; completed: number }> = {};
     for (const s of SUBJECTS) {
       const playable = ALL_CHAPTERS.filter(
-        (c) => c.subject === s.id && !c.isPlaceholder && c.stageId === 'stage-1-middle',
+        (c) =>
+          c.subject === s.id &&
+          !c.isPlaceholder &&
+          c.stageId === 'stage-1-middle' &&
+          !(profile.pausedChapterIds ?? []).includes(c.id),
       );
       const earned = progresses
         .filter((p) => p.subject === s.id)
         .reduce((sum, p) => sum + p.bestStars, 0);
       const completed = progresses.filter((p) => p.subject === s.id && p.bestStars > 0).length;
-      map[s.id] = { earned, max: playable.length * 3, completed };
+      map[s.id] = { earned, max: Math.max(3, playable.length * 3), completed };
     }
     return map;
-  }, [progresses]);
+  }, [progresses, profile.pausedChapterIds]);
+
+  const totalStars = useMemo(
+    () => progresses.reduce((sum, p) => sum + p.bestStars, 0),
+    [progresses],
+  );
 
   const handleTapHero = () => {
     setHeroPose('beam');
@@ -108,8 +124,8 @@ export default function GalaxyHomePage() {
         }}
       />
 
-      {/* Interactive Ultraman Command Deck */}
-      <section className="cosmic-card relative mb-4 overflow-hidden rounded-3xl p-4 sm:mb-6 sm:rounded-[2rem] sm:p-6">
+      {/* Top Section: Light Base Hero Status & Partner Deck */}
+      <section className="cosmic-card relative mb-4 overflow-hidden rounded-3xl p-4 sm:mb-5 sm:rounded-[2rem] sm:p-5">
         <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-12">
           {/* Interactive Clickable Ultraman Hero + Partner Switcher */}
           <div className="flex flex-col items-center md:col-span-5">
@@ -125,7 +141,7 @@ export default function GalaxyHomePage() {
                   characterId={activeHero.id}
                   pose={heroPose}
                   customAvatar={profile.customHeroAvatar}
-                  size={136}
+                  size={128}
                   showNameTag
                 />
                 <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-black text-amber-200 transition-transform group-hover:scale-105">
@@ -138,18 +154,17 @@ export default function GalaxyHomePage() {
                 type="button"
                 onClick={() => {
                   sfx.playStarCollect();
-                  setHeroBubble('✨ 星宝陪你一起加油！');
-                  void ttsClient.speakGuide('星宝来啦！今天你想先去哪一颗星球探险呀？');
+                  setHeroBubble('✨ 星宝陪你完成今日光之任务！');
+                  void ttsClient.speakGuide('星宝来啦！点一下“开始今日训练”，我们一起出发吧！');
                 }}
                 aria-label="点一点星宝"
                 className="transition-transform active:scale-90"
               >
-                <StarCompanionSvg mood={heroPose === 'beam' ? 'celebrate' : 'happy'} size={66} />
+                <StarCompanionSvg mood={heroPose === 'beam' ? 'celebrate' : 'happy'} size={62} />
               </button>
             </div>
 
-            {/* 5-Ultraman Partner Switcher */}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
               {PARTNER_HERO_IDS.map((id) => {
                 const h = ULTRA_BY_ID[id];
                 if (!h) return null;
@@ -172,77 +187,71 @@ export default function GalaxyHomePage() {
             </div>
           </div>
 
-          {/* Right: Greeting + Daily Mission CTA */}
+          {/* Right: Kid Identity, Rank, Stars & Voice Briefing */}
           <div className="flex flex-col gap-2.5 text-center md:col-span-7 md:text-left">
             <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-black text-amber-200">
-                <Sparkles className="h-3.5 w-3.5" />
-                每日 15 分钟 · 兴趣启蒙微计划
+                {getHeroRankLabel(profile.energyCrystals)}
               </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-3 py-1 text-xs font-black text-sky-100">
+                <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+                已点亮 {totalStars} 颗星
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black text-emerald-200">
+                <Sparkles className="h-3.5 w-3.5" />
+                {profile.energyCrystals} 晶石
+              </span>
+            </div>
+
+            <h1 className="text-xl font-black text-white sm:text-3xl">
+              欢迎回到光之基地，{profile.nickname}！
+            </h1>
+
+            {heroBubble ? (
+              <div className="rounded-2xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2 text-sm font-black text-amber-200">
+                {heroBubble}
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed text-sky-100/90 sm:text-base">
+                {activeHero.name}已就位！每天轻松完成 2~3 个光之小任务，在探索星球中快乐成长！
+              </p>
+            )}
+
+            <div className="flex justify-center md:justify-start">
               <button
                 type="button"
                 onClick={() => {
                   sfx.playTap();
-                  void ttsClient.speakHero(daily.reason);
+                  const firstTitle = dailyPlan?.tasks.find((t) => t.status !== 'completed')?.title;
+                  const speech = firstTitle
+                    ? `${profile.nickname}你好！今天的第一项光之任务是「${firstTitle}」，点一下“开始今日训练”出发吧！`
+                    : `${profile.nickname}太棒啦！今天的任务都已经完成咯，去选一颗喜欢的星球自由探索吧！`;
+                  void ttsClient.speakHero(speech);
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-3 py-1 text-xs font-bold text-sky-100 hover:bg-sky-500/40"
+                className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/25 px-4 py-1.5 text-xs font-bold text-sky-100 hover:bg-sky-500/40"
               >
-                <Volume2 className="h-3.5 w-3.5" />
-                听{activeHero.name.replace('奥特曼', '')}发布任务
+                <Volume2 className="h-4 w-4" />
+                听{activeHero.name.replace('奥特曼', '')}播报今日任务
               </button>
-            </div>
-
-            {heroBubble && (
-              <div className="rounded-2xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2 text-sm font-black text-amber-200">
-                {heroBubble}
-              </div>
-            )}
-
-            <h1 className="text-xl font-black text-white sm:text-3xl">
-              出发吧，{profile.nickname}！守护五颗光之星球！
-            </h1>
-            <p className="text-sm leading-relaxed text-sky-100/90 sm:text-base">{daily.reason}</p>
-
-            <div className="mt-1 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-center md:justify-start">
-              {daily.coreChapter && (
-                <Link
-                  href={`/learn/${daily.coreChapter.subject}/${daily.coreChapter.id}`}
-                  onClick={() => sfx.playStarCollect()}
-                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-sky-400 px-5 py-3 text-base font-black text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] sm:w-auto sm:px-6 sm:text-lg"
-                >
-                  <Rocket className="h-5 w-5 shrink-0" />
-                  <span className="truncate">
-                    今日主线：{daily.coreChapter.emoji} {daily.coreChapter.title}
-                  </span>
-                </Link>
-              )}
-              {daily.funChapter && (
-                <Link
-                  href={`/learn/${daily.funChapter.subject}/${daily.funChapter.id}`}
-                  onClick={() => sfx.playTap()}
-                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-400/50 bg-emerald-500/20 px-4 py-2.5 text-sm font-black text-emerald-100 hover:bg-emerald-500/35 sm:w-auto sm:px-5 sm:py-3 sm:text-base"
-                >
-                  <span className="truncate">
-                    趣味拓展：{daily.funChapter.emoji} {daily.funChapter.title}
-                  </span>
-                </Link>
-              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Five Subject Planets Galaxy Grid */}
+      {/* Center Section: Daily Light Missions + Single Prominent "Start Today's Training" CTA */}
+      <DailyMissionBoard plan={dailyPlan} dueMonsterCount={dueMonsterCount} />
+
+      {/* Main Section: Five Subject Planets Galaxy Grid */}
       <section aria-label="五大学科星球" className="mb-5 sm:mb-6">
         <div className="mb-2.5 flex items-center justify-between px-1 sm:mb-3">
-          <h2 className="text-lg font-black text-sky-100 sm:text-xl">🌌 选择一颗光之星球</h2>
+          <h2 className="text-lg font-black text-sky-100 sm:text-xl">🌌 五大学科星球</h2>
           <span className="text-[11px] font-bold text-sky-300/80 sm:text-xs">
-            分阶段 · 可随时重学
+            六层体系 · 自主探索 · 可随时重学
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-          {SUBJECTS.map((subj, idx) => {
+          {visibleSubjects.map((subj, idx) => {
             const stat = subjectStarStats[subj.id] ?? { earned: 0, max: 12, completed: 0 };
             const pct = stat.max > 0 ? Math.min(100, Math.round((stat.earned / stat.max) * 100)) : 0;
             return (
@@ -263,7 +272,6 @@ export default function GalaxyHomePage() {
                   }}
                   className="cosmic-card group relative flex h-full flex-col items-center justify-between overflow-hidden rounded-3xl border-b-4 border-b-slate-950/60 p-3.5 text-center transition-all hover:border-amber-300/70 sm:rounded-[2rem] sm:p-5"
                 >
-                  {/* Orbital Glow Ring + Planet Orb + Mentor Badge */}
                   <div className="relative mb-3 flex items-center justify-center">
                     <div
                       className="pointer-events-none absolute h-20 w-20 rounded-full border border-white/20 sm:h-28 sm:w-28"
@@ -295,7 +303,6 @@ export default function GalaxyHomePage() {
                     </p>
                   </div>
 
-                  {/* Star Progress Bar + Pill */}
                   <div className="mt-3 w-full">
                     <div className="mb-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                       <div
@@ -317,7 +324,7 @@ export default function GalaxyHomePage() {
         </div>
       </section>
 
-      {/* Bottom Adventure Modules: Ultraman Encyclopedia, Monster Arena & Hero Base */}
+      {/* Bottom Section: Encyclopedia, Monster Review Arena & Growth Gallery */}
       <section className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
         <Link
           href="/encyclopedia"
@@ -349,14 +356,14 @@ export default function GalaxyHomePage() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-black text-white sm:text-lg">淘气怪兽捕捉录</h3>
-                {daily.dueMonsterCount > 0 && (
+                {dueMonsterCount > 0 && (
                   <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-black text-white">
-                    {daily.dueMonsterCount}
+                    {dueMonsterCount}
                   </span>
                 )}
               </div>
               <p className="mt-0.5 text-xs leading-relaxed text-purple-200/85">
-                巴尔坦星人、杰顿和卡内贡逃到这里啦，答对 2 次收服进图鉴！
+                薄弱小难题变成怪兽啦，按间隔复习答对 2 次收服进图鉴！
               </p>
             </div>
           </div>
@@ -373,7 +380,7 @@ export default function GalaxyHomePage() {
               🏆
             </span>
             <div>
-              <h3 className="text-base font-black text-white sm:text-lg">光之基地 & 画廊</h3>
+              <h3 className="text-base font-black text-white sm:text-lg">成长空间 & 画廊</h3>
               <p className="mt-0.5 text-xs leading-relaxed text-amber-100/85">
                 已点亮 {profile.unlockedBadges.length} 枚奥特徽章 · 欣赏我的星空画作！
               </p>

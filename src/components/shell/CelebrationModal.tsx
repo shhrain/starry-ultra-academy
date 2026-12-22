@@ -11,6 +11,8 @@ import { useAppStore } from '@/store/useAppStore';
 interface CelebrationModalProps {
   open: boolean;
   title: string;
+  heroId?: string;
+  summaryGoal?: string;
   starsEarned: 1 | 2 | 3;
   crystalsEarned: number;
   newlyUnlockedBadges: string[];
@@ -21,6 +23,8 @@ interface CelebrationModalProps {
 export function CelebrationModal({
   open,
   title,
+  heroId = 'tiga',
+  summaryGoal,
   starsEarned,
   crystalsEarned,
   newlyUnlockedBadges,
@@ -54,15 +58,20 @@ export function CelebrationModal({
       >
         <div className="mx-auto mb-2 flex justify-center">
           <UltraCharacterImage
-            characterId="tiga"
+            characterId={heroId}
             pose="beam"
             customAvatar={profile.customHeroAvatar}
             size={155}
           />
         </div>
 
-        <h2 className="text-3xl font-black text-amber-300">任务大胜利！</h2>
+        <h2 className="text-3xl font-black text-amber-300">光之成长达成！</h2>
         <p className="mt-1 text-base text-sky-100">{title}</p>
+        {summaryGoal && (
+          <div className="mt-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-100">
+            🌟 今日收获：{summaryGoal}
+          </div>
+        )}
 
         {/* Stars Row */}
         <div className="my-5 flex items-center justify-center gap-3">

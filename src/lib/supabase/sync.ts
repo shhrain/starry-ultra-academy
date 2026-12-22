@@ -1,9 +1,11 @@
 import { db } from '@/lib/db/dexie';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import type {
+  AnswerRecord,
   ArtworkRecord,
   ChapterProgress,
   ChildProfile,
+  DailyPlanRecord,
   KnowledgeMastery,
   StudySessionLog,
   SyncTableName,
@@ -52,6 +54,32 @@ export function mergeChildProfile(
   };
 }
 
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const [header, base64] = dataUrl.split(',');
+    if (!header || !base64) return null;
+    const mimeMatch = header.match(/data:(.*?);base64/);
+    const mime = mimeMatch?.[1] ?? 'image/png';
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
 function toCloudRow(
   tableName: SyncTableName,
   userId: string,
@@ -85,6 +113,14 @@ export interface SyncRunResult {
   pushedCount: number;
   pulledCount: number;
   message: string;
+}
+
+export async function signOutAndClearCloudCache(): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    await supabase.auth.signOut().catch(() => {});
+  }
+  await db.syncOutbox.clear();
 }
 
 export async function syncWithSupabase(): Promise<SyncRunResult> {
@@ -121,7 +157,7 @@ export async function syncWithSupabase(): Promise<SyncRunResult> {
     const userId = userData.user.id;
     let pushedCount = 0;
 
-    // 1. Push outbox items
+    // 1. Push outbox items (with artwork offload to Supabase Storage bucket `artworks`)
     const outbox = await db.syncOutbox.toArray();
     const byTable = new Map<SyncTableName, typeof outbox>();
     for (const item of outbox) {
@@ -131,14 +167,45 @@ export async function syncWithSupabase(): Promise<SyncRunResult> {
     }
 
     for (const [tableName, items] of byTable.entries()) {
-      // Deduplicate by recordId keeping latest change
       const latestMap = new Map<string, (typeof items)[number]>();
       for (const item of items) {
         latestMap.set(item.recordId, item);
       }
-      const rows = Array.from(latestMap.values())
-        .filter((i) => i.operation === 'upsert')
-        .map((i) => toCloudRow(tableName, userId, i.payload));
+
+      const rows: Record<string, unknown>[] = [];
+      for (const item of latestMap.values()) {
+        if (item.operation !== 'upsert') continue;
+        let payloadToSync = item.payload;
+
+        // Offload artwork PNG dataUrl into private Supabase Storage bucket
+        if (
+          tableName === 'artworks' &&
+          typeof item.payload.dataUrl === 'string' &&
+          item.payload.dataUrl.startsWith('data:image/')
+        ) {
+          const storagePath = `${userId}/${String(item.payload.id)}.png`;
+          const blob = dataUrlToBlob(item.payload.dataUrl);
+          if (blob) {
+            const { error: uploadErr } = await supabase.storage
+              .from('artworks')
+              .upload(storagePath, blob, { upsert: true, contentType: 'image/png' });
+            if (!uploadErr) {
+              // Keep dataUrl locally in Dexie, store lightweight storagePath in Postgres
+              payloadToSync = {
+                ...item.payload,
+                storagePath,
+                dataUrl: '',
+              };
+              const localArt = await db.artworks.get(String(item.payload.id));
+              if (localArt) {
+                await db.artworks.put({ ...localArt, storagePath });
+              }
+            }
+          }
+        }
+
+        rows.push(toCloudRow(tableName, userId, payloadToSync));
+      }
 
       if (rows.length > 0) {
         const { error } = await supabase.from(tableName).upsert(rows, { onConflict: 'id' });
@@ -171,6 +238,8 @@ export async function syncWithSupabase(): Promise<SyncRunResult> {
       remoteMasteries,
       remoteSessions,
       remoteArtworks,
+      remoteAnswers,
+      remoteDailyPlans,
     ] = await Promise.all([
       pullTable<ChildProfile>('child_profiles'),
       pullTable<ChapterProgress>('chapter_progress'),
@@ -178,6 +247,8 @@ export async function syncWithSupabase(): Promise<SyncRunResult> {
       pullTable<KnowledgeMastery>('knowledge_mastery'),
       pullTable<StudySessionLog>('study_sessions'),
       pullTable<ArtworkRecord>('artworks'),
+      pullTable<AnswerRecord>('answer_records').catch(() => [] as AnswerRecord[]),
+      pullTable<DailyPlanRecord>('daily_plans').catch(() => [] as DailyPlanRecord[]),
     ]);
 
     for (const remote of remoteProfiles) {
@@ -209,8 +280,32 @@ export async function syncWithSupabase(): Promise<SyncRunResult> {
       pulledCount += 1;
     }
 
+    for (const remote of remoteAnswers) {
+      await db.answerRecords.put(remote);
+      pulledCount += 1;
+    }
+
+    for (const remote of remoteDailyPlans) {
+      const local = await db.dailyPlans.get(remote.id);
+      await db.dailyPlans.put(mergeByUpdatedAt(local, remote));
+      pulledCount += 1;
+    }
+
     for (const remote of remoteArtworks) {
-      await db.artworks.put(remote);
+      const local = await db.artworks.get(remote.id);
+      let resolvedDataUrl = local?.dataUrl || remote.dataUrl;
+      if (!resolvedDataUrl && remote.storagePath) {
+        const { data: blobData } = await supabase.storage
+          .from('artworks')
+          .download(remote.storagePath);
+        if (blobData) {
+          resolvedDataUrl = await blobToDataUrl(blobData).catch(() => '');
+        }
+      }
+      await db.artworks.put({
+        ...remote,
+        dataUrl: resolvedDataUrl,
+      });
       pulledCount += 1;
     }
 

@@ -4,12 +4,17 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Star, Play, RotateCcw, Lock, Volume2, Sparkles } from 'lucide-react';
+import { Star, Play, RotateCcw, Lock, Volume2, Sparkles, Layers } from 'lucide-react';
 import type { StageId, SubjectId } from '@/types/curriculum';
 import type { ChapterProgress } from '@/types/learning';
 import { SUBJECT_MAP } from '@/data/subjects';
-import { getChaptersBySubject } from '@/data/curriculum';
+import { LEARNING_STAGES, STAGE_MAP } from '@/data/stages';
 import { KNOWLEDGE_MAP } from '@/data/knowledgeGraph';
+import {
+  getModuleGroupsForSubject,
+  hasStructuredLessons,
+  isStageUnlockedForProfile,
+} from '@/lib/engine/curriculumEngine';
 import { db } from '@/lib/db/dexie';
 import { TopBar } from '@/components/shell/TopBar';
 import { UltraCharacterImage } from '@/components/characters/UltraCharacterImage';
@@ -43,14 +48,16 @@ export default function SubjectRoadmapPage() {
     })();
   }, [activeProfileId, hydrated, subject.id]);
 
-  const chapters = getChaptersBySubject(subject.id).filter((c) => c.stageId === activeStage);
+  const stageInfo = STAGE_MAP[activeStage];
+  const stageUnlocked = isStageUnlockedForProfile(activeStage, profile);
+  const moduleGroups = getModuleGroupsForSubject(subject.id, activeStage, profile, false);
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col pb-10">
-      <TopBar backHref="/" backLabel="返回星海大厅" title={`${subject.planetName} · ${subject.name}`} />
+      <TopBar backHref="/" backLabel="返回光之基地" title={`${subject.planetName} · ${subject.name}`} />
 
       {/* Subject Banner with Live Ultraman Mentor */}
-      <section className="cosmic-card mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:mb-6 sm:rounded-[2rem] sm:p-6">
+      <section className="cosmic-card mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:mb-5 sm:rounded-[2rem] sm:p-6">
         <div className="flex items-center gap-3 sm:gap-4">
           <UltraCharacterImage characterId={subject.heroId} size={86} />
           <div>
@@ -74,185 +81,215 @@ export default function SubjectRoadmapPage() {
         </div>
       </section>
 
-      {/* Stage Switcher */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-6 sm:flex sm:flex-wrap sm:gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playTap();
-            setActiveStage('stage-1-middle');
-          }}
-          className={`kid-btn rounded-2xl px-3 py-2.5 text-xs font-black transition-all sm:px-6 sm:py-3 sm:text-base ${
-            activeStage === 'stage-1-middle'
-              ? 'bg-gradient-to-r from-amber-300 to-sky-400 text-slate-950 shadow-lg'
-              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-          }`}
-        >
-          🌟 阶段一：中班启蒙
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playTap();
-            setActiveStage('stage-2-prep');
-          }}
-          data-testid="stage-2-tab"
-          className={`kid-btn inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-black transition-all sm:px-6 sm:py-3 sm:text-base ${
-            activeStage === 'stage-2-prep'
-              ? 'bg-gradient-to-r from-violet-400 to-fuchsia-400 text-slate-950 shadow-lg'
-              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-          }`}
-        >
-          {!profile.stage2Unlocked && <Lock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
-          🚀 阶段二：幼小衔接
-        </button>
-      </div>
-
-      {activeStage === 'stage-2-prep' && !profile.stage2Unlocked && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-400/40 bg-violet-950/50 px-5 py-3.5 text-sm text-violet-100">
-          <span>
-            💡 幼小衔接阶段默认处于「预览保护状态」，等孩子熟练掌握中班阶段后，家长可前往「家长端 → 知识点规划」一键开启解锁！
-          </span>
-          <Link
-            href="/parent"
-            className="rounded-xl bg-violet-400 px-4 py-1.5 font-black text-slate-950"
-          >
-            去家长端开启
-          </Link>
-        </div>
-      )}
-
-      {/* Duolingo/Hongen-inspired Adventure Constellation Path */}
-      <div className="relative flex flex-col gap-4">
-        <div className="pointer-events-none absolute bottom-10 left-8 top-10 hidden w-1 rounded-full bg-gradient-to-b from-amber-300/60 via-sky-400/50 to-purple-500/40 sm:block" />
-        {chapters.map((chapter, idx) => {
-          const prog = progressMap[chapter.id];
-          const bestStars = prog?.bestStars ?? 0;
-          const completedCount = prog?.completedCount ?? 0;
-          const stageLocked = activeStage === 'stage-2-prep' && !profile.stage2Unlocked;
-          const disabled = Boolean(chapter.isPlaceholder) || stageLocked;
-          const isNextRecommended =
-            !disabled &&
-            completedCount === 0 &&
-            chapters.slice(0, idx).every((prev) => (progressMap[prev.id]?.completedCount ?? 0) > 0);
-
+      {/* 3-Stage Switcher */}
+      <div className="mb-3 grid grid-cols-3 gap-2 sm:mb-4 sm:flex sm:flex-wrap sm:gap-3">
+        {LEARNING_STAGES.map((st) => {
+          const unlocked = isStageUnlockedForProfile(st.id, profile);
+          const selected = activeStage === st.id;
           return (
-            <motion.div
-              key={chapter.id}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.05 }}
-              className={`cosmic-card relative flex flex-col justify-between rounded-3xl border-b-4 p-4 sm:ml-14 sm:p-5 ${
-                disabled
-                  ? 'opacity-70'
-                  : isNextRecommended
-                    ? 'border-amber-300 shadow-[0_0_28px_rgba(250,204,21,0.28)]'
-                    : 'hover:border-amber-300/60'
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => {
+                sfx.playTap();
+                setActiveStage(st.id);
+              }}
+              data-testid={st.id === 'stage-2-prep' ? 'stage-2-tab' : `stage-tab-${st.id}`}
+              className={`kid-btn inline-flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2.5 text-xs font-black transition-all sm:px-5 sm:py-3 sm:text-sm ${
+                selected
+                  ? st.id === 'stage-1-middle'
+                    ? 'bg-gradient-to-r from-amber-300 to-sky-400 text-slate-950 shadow-lg'
+                    : 'bg-gradient-to-r from-violet-400 to-fuchsia-400 text-slate-950 shadow-lg'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
               }`}
             >
-              {/* Winding Path Level Node Orb */}
-              <div
-                className={`absolute -left-14 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border-3 text-base font-black shadow-lg sm:flex ${
-                  completedCount > 0
-                    ? 'border-amber-300 bg-amber-400 text-slate-950'
-                    : isNextRecommended
-                      ? 'animate-pulse border-white bg-sky-400 text-slate-950'
-                      : 'border-slate-600 bg-slate-900 text-slate-400'
-                }`}
-              >
-                {chapter.order}
-              </div>
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 text-3xl">
-                      {chapter.emoji}
-                    </span>
-                    <div>
-                      <div className="text-xs font-bold text-sky-300">
-                        第 {chapter.order} 章 · 约 {chapter.estimatedMinutes} 分钟
-                      </div>
-                      <h2 className="text-xl font-black text-white">{chapter.title}</h2>
-                    </div>
-                  </div>
-
-                  {/* 3-Star Rating */}
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 3].map((s) => (
-                      <Star
-                        key={s}
-                        className={`h-6 w-6 ${
-                          s <= bestStars
-                            ? 'fill-amber-300 text-amber-300'
-                            : 'fill-slate-800 text-slate-600'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <p className="mt-3 text-sm leading-relaxed text-slate-200">{chapter.subtitle}</p>
-
-                {/* Knowledge Point Tags */}
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {chapter.knowledgePointIds.map((kpId) => (
-                    <span
-                      key={kpId}
-                      className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-200"
-                    >
-                      <Sparkles className="h-3 w-3 text-amber-300" />
-                      {KNOWLEDGE_MAP[kpId]?.title ?? kpId}
-                    </span>
-                  ))}
-                </div>
-
-                {chapter.comingSoonNote && (
-                  <p className="mt-3 rounded-xl bg-slate-900/80 p-2.5 text-xs text-slate-400">
-                    📌 {chapter.comingSoonNote}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-5 flex items-center justify-between gap-3">
-                <span className="text-xs font-bold text-slate-400">
-                  {completedCount > 0 ? `已通关 ${completedCount} 次 · 可随时重新学` : '尚未探索的新星球站点'}
-                </span>
-
-                {disabled ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-800 px-5 py-2.5 text-sm font-bold text-slate-400">
-                    <Lock className="h-4 w-4" />
-                    {chapter.isPlaceholder ? '幼小衔接预留章' : '待家长解锁'}
-                  </span>
-                ) : (
-                  <Link
-                    href={`/learn/${subject.id}/${chapter.id}`}
-                    data-testid={`start-chapter-${chapter.id}`}
-                    onClick={() => sfx.playStarCollect()}
-                    className={`kid-btn inline-flex items-center gap-2 rounded-2xl px-6 py-2.5 text-base font-black shadow-md ${
-                      completedCount > 0
-                        ? 'bg-sky-500/25 text-sky-100 hover:bg-sky-500/40'
-                        : 'bg-gradient-to-r from-amber-300 to-sky-400 text-slate-950'
-                    }`}
-                  >
-                    {completedCount > 0 ? (
-                      <>
-                        <RotateCcw className="h-4 w-4" />
-                        再玩一次
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-4 w-4" />
-                        开始闯关
-                      </>
-                    )}
-                  </Link>
-                )}
-              </div>
-            </motion.div>
+              {!unlocked && <Lock className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">{st.shortTitle}</span>
+            </button>
           );
         })}
       </div>
+
+      {/* Stage Goal Banner */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/25 bg-slate-900/75 px-4 py-3 text-xs text-sky-100 sm:text-sm">
+        <div>
+          <span className="font-black text-amber-300">
+            {stageInfo.title}（{stageInfo.ageRange}）
+          </span>
+          <p className="mt-0.5 text-xs text-slate-300">{stageInfo.goalSummary}</p>
+        </div>
+        {!stageUnlocked && (
+          <Link
+            href="/parent"
+            className="shrink-0 rounded-xl bg-violet-400 px-4 py-1.5 text-xs font-black text-slate-950"
+          >
+            去家长端开启解锁
+          </Link>
+        )}
+      </div>
+
+      {/* 6-Layer Module-Grouped Adventure Constellation Path */}
+      {moduleGroups.length === 0 ? (
+        <div className="cosmic-card rounded-3xl p-8 text-center">
+          <div className="text-4xl">🎓</div>
+          <h3 className="mt-2 text-lg font-black text-white">
+            {activeStage === 'stage-3-school'
+              ? '阶段三（6~7 岁入学适应）已预留架构'
+              : '当前阶段章节暂已由家长暂停'}
+          </h3>
+          <p className="mt-1 text-sm text-slate-300">
+            {activeStage === 'stage-3-school'
+              ? '等孩子稳稳掌握中班和大班阶段后，系统会顺着同样的六层课程引擎逐步开放小学衔接任务，现在无需超前施压。'
+              : '家长可随时前往「家长中心 → 课程管理」恢复显示对应章节。'}
+          </p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {moduleGroups.map((group) => (
+            <div key={group.module.id} className="flex flex-col gap-3">
+              {/* Module Header */}
+              <div className="flex items-center gap-2.5 px-1">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-xl">
+                  {group.module.emoji}
+                </span>
+                <div>
+                  <h2 className="flex items-center gap-1.5 text-base font-black text-amber-200 sm:text-lg">
+                    <Layers className="h-4 w-4 text-sky-400" />
+                    {group.module.title}
+                  </h2>
+                  <p className="text-xs text-slate-400">{group.module.description}</p>
+                </div>
+              </div>
+
+              {/* Chapters inside Module */}
+              <div className="relative flex flex-col gap-3.5">
+                <div className="pointer-events-none absolute bottom-10 left-8 top-10 hidden w-1 rounded-full bg-gradient-to-b from-amber-300/60 via-sky-400/50 to-purple-500/40 sm:block" />
+                {group.chapters.map((chapter, idx) => {
+                  const prog = progressMap[chapter.id];
+                  const bestStars = prog?.bestStars ?? 0;
+                  const completedCount = prog?.completedCount ?? 0;
+                  const disabled = Boolean(chapter.isPlaceholder) || !stageUnlocked;
+                  const isV2Structured = hasStructuredLessons(chapter);
+
+                  return (
+                    <motion.div
+                      key={chapter.id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.04 }}
+                      className={`cosmic-card relative flex flex-col justify-between rounded-3xl border-b-4 p-4 sm:ml-14 sm:p-5 ${
+                        disabled ? 'opacity-70' : 'hover:border-amber-300/60'
+                      }`}
+                    >
+                      <div
+                        className={`absolute -left-14 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border-3 text-base font-black shadow-lg sm:flex ${
+                          completedCount > 0
+                            ? 'border-amber-300 bg-amber-400 text-slate-950'
+                            : 'border-sky-400/60 bg-slate-900 text-sky-200'
+                        }`}
+                      >
+                        {chapter.order}
+                      </div>
+
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 text-3xl">
+                              {chapter.emoji}
+                            </span>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-sky-300">
+                                <span>
+                                  第 {chapter.order} 章 · 约 {chapter.estimatedMinutes} 分钟
+                                </span>
+                                {isV2Structured && (
+                                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                                    ✨ V2.0 标准6步互动课
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="text-lg font-black text-white sm:text-xl">
+                                {chapter.title}
+                              </h3>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3].map((s) => (
+                              <Star
+                                key={s}
+                                className={`h-5 w-5 sm:h-6 sm:w-6 ${
+                                  s <= bestStars
+                                    ? 'fill-amber-300 text-amber-300'
+                                    : 'fill-slate-800 text-slate-600'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <p className="mt-2.5 text-sm leading-relaxed text-slate-200">
+                          {chapter.subtitle}
+                        </p>
+
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {chapter.knowledgePointIds.map((kpId) => (
+                            <span
+                              key={kpId}
+                              className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-200"
+                            >
+                              <Sparkles className="h-3 w-3 text-amber-300" />
+                              {KNOWLEDGE_MAP[kpId]?.title ?? kpId}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        <span className="text-xs font-bold text-slate-400">
+                          {completedCount > 0
+                            ? `已通关 ${completedCount} 次 · 可随时重新学`
+                            : '尚未探索的新站点'}
+                        </span>
+
+                        {disabled ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-800 px-5 py-2.5 text-sm font-bold text-slate-400">
+                            <Lock className="h-4 w-4" />
+                            待家长解锁
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/learn/${subject.id}/${chapter.id}`}
+                            data-testid={`start-chapter-${chapter.id}`}
+                            onClick={() => sfx.playStarCollect()}
+                            className={`kid-btn inline-flex items-center gap-2 rounded-2xl px-6 py-2.5 text-base font-black shadow-md ${
+                              completedCount > 0
+                                ? 'bg-sky-500/25 text-sky-100 hover:bg-sky-500/40'
+                                : 'bg-gradient-to-r from-amber-300 to-sky-400 text-slate-950'
+                            }`}
+                          >
+                            {completedCount > 0 ? (
+                              <>
+                                <RotateCcw className="h-4 w-4" />
+                                再玩一次
+                              </>
+                            ) : (
+                              <>
+                                <Play className="h-4 w-4" />
+                                开始闯关
+                              </>
+                            )}
+                          </Link>
+                        )}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </main>
   );
 }

@@ -21,6 +21,8 @@ export const ERROR_TYPE_LABELS: Record<ErrorType, string> = {
   audio_confusion: '听音辨词偏差',
   calculation_slip: '分解或计算小粗心',
   concept_gap: '概念尚在启蒙中',
+  operation_slip: '操作小偏差',
+  mis_tap: '平板小手误触（不计入薄弱项）',
   offline_paper: '线下纸质练习错题',
 };
 

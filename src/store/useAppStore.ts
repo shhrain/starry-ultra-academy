@@ -25,6 +25,8 @@ interface AppState {
   voiceMode: VoiceMode;
   audioUnlocked: boolean;
   muted: boolean;
+  voiceEnabled: boolean;
+  sfxEnabled: boolean;
   speechRate: number;
   todaySeconds: number;
   bonusMinutesToday: number;
@@ -41,6 +43,8 @@ interface AppState {
   setVoiceMode: (mode: VoiceMode) => void;
   unlockAudio: () => void;
   toggleMute: () => void;
+  setVoiceEnabled: (enabled: boolean) => void;
+  setSfxEnabled: (enabled: boolean) => void;
   setSpeechRate: (rate: number) => void;
   tickTimer: () => void;
   extendEyeCareTime: (minutes: number) => void;
@@ -93,6 +97,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceMode: 'auto',
   audioUnlocked: false,
   muted: false,
+  voiceEnabled: true,
+  sfxEnabled: true,
   speechRate: 1.0,
   todaySeconds: 0,
   bonusMinutesToday: 0,
@@ -129,6 +135,12 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? window.localStorage.getItem('starry-selected-hero') || 'tiga'
           : 'tiga';
 
+      const voiceEnabled = active.audioPrefs?.voiceEnabled ?? true;
+      const sfxEnabled = active.audioPrefs?.sfxEnabled ?? true;
+      ttsClient.setMuted(!voiceEnabled);
+      characterVoiceBank.setMuted(!voiceEnabled);
+      sfx.setMuted(!sfxEnabled);
+
       set({
         hydrated: true,
         activeProfileId: active.id,
@@ -136,6 +148,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         profiles: allProfiles,
         selectedHeroId: savedHero,
         voiceMode: ttsClient.getVoiceMode(),
+        voiceEnabled,
+        sfxEnabled,
+        muted: !voiceEnabled && !sfxEnabled,
         todaySeconds,
         bonusMinutesToday,
         escapedMonsterCount,
@@ -210,11 +225,29 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   toggleMute: () => {
-    const next = !get().muted;
-    ttsClient.setMuted(next);
-    sfx.setMuted(next);
-    characterVoiceBank.setMuted(next);
-    set({ muted: next });
+    const nextMuted = !get().muted;
+    const nextEnabled = !nextMuted;
+    ttsClient.setMuted(nextMuted);
+    sfx.setMuted(nextMuted);
+    characterVoiceBank.setMuted(nextMuted);
+    set({ muted: nextMuted, voiceEnabled: nextEnabled, sfxEnabled: nextEnabled });
+  },
+
+  setVoiceEnabled: (enabled: boolean) => {
+    ttsClient.setMuted(!enabled);
+    characterVoiceBank.setMuted(!enabled);
+    set((s) => ({
+      voiceEnabled: enabled,
+      muted: !enabled && !s.sfxEnabled,
+    }));
+  },
+
+  setSfxEnabled: (enabled: boolean) => {
+    sfx.setMuted(!enabled);
+    set((s) => ({
+      sfxEnabled: enabled,
+      muted: !s.voiceEnabled && !enabled,
+    }));
   },
 
   setSpeechRate: (rate: number) => {

@@ -1,7 +1,28 @@
 export type SubjectId = 'math' | 'chinese' | 'english' | 'art' | 'reading';
-export type StageId = 'stage-1-middle' | 'stage-2-prep';
+export type StageId = 'stage-1-middle' | 'stage-2-prep' | 'stage-3-school';
 export type VoiceRole = 'hero' | 'guide' | 'english';
 export type MonsterType = 'chomp' | 'foggy' | 'bubble' | 'scribble';
+
+export interface LearningStageInfo {
+  id: StageId;
+  order: number;
+  title: string;
+  shortTitle: string;
+  ageRange: string;
+  tagline: string;
+  goalSummary: string;
+  defaultUnlocked: boolean;
+}
+
+export interface CourseModule {
+  id: string;
+  subject: SubjectId;
+  stageId: StageId;
+  order: number;
+  title: string;
+  description: string;
+  emoji: string;
+}
 
 export interface SubjectInfo {
   id: SubjectId;
@@ -28,10 +49,136 @@ export interface KnowledgePoint {
   prerequisites?: string[];
 }
 
+// ---------- V2.0 Unified 6-Step Structured Lesson & Activity Model ----------
+
+export type LessonActivityKind =
+  | 'guided_counting'
+  | 'drag_decompose'
+  | 'single_choice'
+  | 'pictograph_discover'
+  | 'hanzi_recognize'
+  | 'hanzi_trace';
+
+export interface LessonTeachCard {
+  id: string;
+  title: string;
+  mentorLine: string;
+  visualEmoji: string;
+  visualSummary: string;
+  interactiveDemo?:
+    | {
+        kind: 'count_demo';
+        target: number;
+        itemEmoji: string;
+      }
+    | {
+        kind: 'decompose_demo';
+        total: number;
+        leftPart: number;
+        rightPart: number;
+        itemEmoji: string;
+      }
+    | {
+        kind: 'pictograph_demo';
+        char: string;
+        pinyin: string;
+        meaning: string;
+        mnemonic: string;
+        emoji: string;
+        words: string[];
+      };
+}
+
+export interface BaseLessonActivity {
+  id: string;
+  kind: LessonActivityKind;
+  phase: 'practice' | 'challenge';
+  difficulty: 1 | 2 | 3;
+  knowledgePointId: string;
+  prompt: string;
+  hint: string;
+}
+
+export interface GuidedCountingActivity extends BaseLessonActivity {
+  kind: 'guided_counting';
+  targetCount: number;
+  itemEmoji: string;
+  options: number[];
+  answer: number;
+}
+
+export interface DragDecomposeActivity extends BaseLessonActivity {
+  kind: 'drag_decompose';
+  total: number;
+  knownPart: number;
+  itemEmoji: string;
+  leftBoxLabel?: string;
+  rightBoxLabel?: string;
+  options: number[];
+  answer: number;
+}
+
+export interface SingleChoiceActivity extends BaseLessonActivity {
+  kind: 'single_choice';
+  visualCaption?: string;
+  visualItems?: { emoji: string; count: number; label?: string }[];
+  equationText?: string;
+  options: { value: string; label: string; emoji?: string }[];
+  answer: string;
+}
+
+export interface PictographDiscoverActivity extends BaseLessonActivity {
+  kind: 'pictograph_discover';
+  char: string;
+  pinyin: string;
+  meaning: string;
+  mnemonic: string;
+  emoji: string;
+  words: string[];
+  sentence: string;
+}
+
+export interface HanziRecognizeActivity extends BaseLessonActivity {
+  kind: 'hanzi_recognize';
+  char: string;
+  pinyin: string;
+  wordHint: string;
+  emoji: string;
+  choices: string[];
+  answer: string;
+}
+
+export interface HanziTraceActivity extends BaseLessonActivity {
+  kind: 'hanzi_trace';
+  char: string;
+  pinyin: string;
+  meaning: string;
+}
+
+export type LessonActivity =
+  | GuidedCountingActivity
+  | DragDecomposeActivity
+  | SingleChoiceActivity
+  | PictographDiscoverActivity
+  | HanziRecognizeActivity
+  | HanziTraceActivity;
+
+export interface StructuredLesson {
+  id: string;
+  order: number;
+  title: string;
+  estimatedMinutes: number;
+  introLine: string;
+  teachCards: LessonTeachCard[];
+  activities: LessonActivity[];
+  summaryGoal: string;
+}
+
 export interface ChapterMeta {
   id: string;
   subject: SubjectId;
   stageId: StageId;
+  moduleId?: string;
   order: number;
   title: string;
   subtitle: string;
@@ -39,6 +186,7 @@ export interface ChapterMeta {
   estimatedMinutes: number;
   knowledgePointIds: string[];
   source: 'builtin' | 'custom_ai';
+  lessons?: StructuredLesson[];
   isPlaceholder?: boolean;
   comingSoonNote?: string;
 }

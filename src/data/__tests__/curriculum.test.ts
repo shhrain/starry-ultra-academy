@@ -76,6 +76,20 @@ describe('curriculum data & local hanzi stroke integrity', () => {
         }
       }
     }
+
+    // V2.0 structured lessons integrity check
+    const structuredChapters = ALL_CHAPTERS.filter((c) => c.lessons && c.lessons.length > 0);
+    expect(structuredChapters.length).toBeGreaterThanOrEqual(3);
+    for (const ch of structuredChapters) {
+      for (const lesson of ch.lessons ?? []) {
+        expect(lesson.teachCards.length).toBeGreaterThanOrEqual(1);
+        expect(lesson.activities.length).toBeGreaterThanOrEqual(3);
+        expect(lesson.activities.some((a) => a.phase === 'challenge')).toBe(true);
+        for (const act of lesson.activities) {
+          expect(KNOWLEDGE_MAP[act.knowledgePointId]).toBeDefined();
+        }
+      }
+    }
   });
 
   it('has complete Ultraman & Kaiju encyclopedia entries with stories and quizzes', () => {
