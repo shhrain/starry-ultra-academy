@@ -12,6 +12,7 @@ import { getChaptersBySubject } from '@/data/curriculum';
 import { KNOWLEDGE_MAP } from '@/data/knowledgeGraph';
 import { db } from '@/lib/db/dexie';
 import { TopBar } from '@/components/shell/TopBar';
+import { UltraCharacterImage } from '@/components/characters/UltraCharacterImage';
 import { useAppStore } from '@/store/useAppStore';
 import { sfx } from '@/lib/audio/sfx';
 import { ttsClient } from '@/lib/audio/ttsClient';
@@ -48,17 +49,14 @@ export default function SubjectRoadmapPage() {
     <main className="mx-auto flex w-full max-w-6xl flex-col pb-10">
       <TopBar backHref="/" backLabel="返回星海大厅" title={`${subject.planetName} · ${subject.name}`} />
 
-      {/* Subject Banner */}
+      {/* Subject Banner with Live Ultraman Mentor */}
       <section className="cosmic-card mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:mb-6 sm:rounded-[2rem] sm:p-6">
         <div className="flex items-center gap-3 sm:gap-4">
-          <div
-            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-3xl shadow-xl sm:h-20 sm:w-20 sm:text-5xl ${subject.gradient}`}
-            style={{ boxShadow: `0 0 28px ${subject.glowColor}` }}
-          >
-            {subject.emoji}
-          </div>
+          <UltraCharacterImage characterId={subject.heroId} size={86} />
           <div>
-            <div className="text-xs font-black text-sky-300 sm:text-sm">{subject.planetName}</div>
+            <div className="text-xs font-black text-sky-300 sm:text-sm">
+              {subject.planetName} · {subject.heroName}守护
+            </div>
             <h1 className="text-2xl font-black text-white sm:text-3xl">{subject.name}</h1>
             <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">{subject.subtitle}</p>
           </div>
@@ -125,14 +123,19 @@ export default function SubjectRoadmapPage() {
         </div>
       )}
 
-      {/* Chapters Star Map Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Duolingo/Hongen-inspired Adventure Constellation Path */}
+      <div className="relative flex flex-col gap-4">
+        <div className="pointer-events-none absolute bottom-10 left-8 top-10 hidden w-1 rounded-full bg-gradient-to-b from-amber-300/60 via-sky-400/50 to-purple-500/40 sm:block" />
         {chapters.map((chapter, idx) => {
           const prog = progressMap[chapter.id];
           const bestStars = prog?.bestStars ?? 0;
           const completedCount = prog?.completedCount ?? 0;
           const stageLocked = activeStage === 'stage-2-prep' && !profile.stage2Unlocked;
           const disabled = Boolean(chapter.isPlaceholder) || stageLocked;
+          const isNextRecommended =
+            !disabled &&
+            completedCount === 0 &&
+            chapters.slice(0, idx).every((prev) => (progressMap[prev.id]?.completedCount ?? 0) > 0);
 
           return (
             <motion.div
@@ -140,10 +143,26 @@ export default function SubjectRoadmapPage() {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.05 }}
-              className={`cosmic-card flex flex-col justify-between rounded-3xl p-5 ${
-                disabled ? 'opacity-75' : 'hover:border-amber-300/60'
+              className={`cosmic-card relative flex flex-col justify-between rounded-3xl border-b-4 p-4 sm:ml-14 sm:p-5 ${
+                disabled
+                  ? 'opacity-70'
+                  : isNextRecommended
+                    ? 'border-amber-300 shadow-[0_0_28px_rgba(250,204,21,0.28)]'
+                    : 'hover:border-amber-300/60'
               }`}
             >
+              {/* Winding Path Level Node Orb */}
+              <div
+                className={`absolute -left-14 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border-3 text-base font-black shadow-lg sm:flex ${
+                  completedCount > 0
+                    ? 'border-amber-300 bg-amber-400 text-slate-950'
+                    : isNextRecommended
+                      ? 'animate-pulse border-white bg-sky-400 text-slate-950'
+                      : 'border-slate-600 bg-slate-900 text-slate-400'
+                }`}
+              >
+                {chapter.order}
+              </div>
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">

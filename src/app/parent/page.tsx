@@ -67,6 +67,8 @@ export default function ParentPortalPage() {
     refreshProfileData,
     speechRate,
     setSpeechRate,
+    voiceMode,
+    setVoiceMode,
     syncState,
     syncMessage,
     triggerSync,
@@ -770,6 +772,38 @@ export default function ParentPortalPage() {
                     }`}
                   >
                     {m} 分钟
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-xs font-bold text-sky-300">
+                语音播报引擎模式（如觉得云端稍慢，可切换「极速本机 0 延迟」）
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'auto', label: '⚡ 智能混合' },
+                    { id: 'native', label: '🚀 极速本机' },
+                    { id: 'cloud', label: '☁️ 云端MP3' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setVoiceMode(m.id);
+                      sfx.playTap();
+                      void ttsClient.speakHero('已切换语音模式，现在听起来清晰吗？');
+                    }}
+                    className={`rounded-xl py-2 text-xs font-black ${
+                      voiceMode === m.id
+                        ? 'bg-sky-400 text-slate-950'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {m.label}
                   </button>
                 ))}
               </div>

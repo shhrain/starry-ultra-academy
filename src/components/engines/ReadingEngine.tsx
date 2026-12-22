@@ -219,23 +219,42 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       {/* Storybook Open Spread */}
       <div className="grid grid-cols-1 overflow-hidden rounded-[2rem] border-4 border-amber-200/50 shadow-2xl lg:grid-cols-12">
-        {/* Left: Illustrated Interactive Scene */}
+        {/* Left: Illustrated Interactive Scene with REAL Ultraman/Kaiju Art! */}
         <div
-          className={`relative flex min-h-[215px] flex-col items-center justify-center bg-gradient-to-br p-5 sm:min-h-[300px] sm:p-8 lg:col-span-6 ${
+          className={`relative flex min-h-[230px] flex-col items-center justify-center overflow-hidden bg-gradient-to-br p-5 sm:min-h-[320px] sm:p-8 lg:col-span-6 ${
             SCENE_BG[page.sceneTheme]
           }`}
         >
-          <div className="absolute left-3 top-3 rounded-full bg-black/35 px-3 py-1 text-xs font-bold text-white sm:left-4 sm:top-4">
+          {/* Decorative Cosmic Rings & Stars */}
+          <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-10 -left-10 h-36 w-36 rounded-full bg-amber-300/15 blur-2xl" />
+
+          <div className="absolute left-3 top-3 rounded-full bg-black/40 px-3 py-1 text-xs font-bold text-white sm:left-4 sm:top-4">
             第 {page.pageNumber} / {chapter.pages.length} 页
           </div>
 
           <motion.div
             key={page.pageNumber}
-            initial={{ scale: 0.8, opacity: 0 }}
+            initial={{ scale: 0.84, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="animate-float-slow text-7xl leading-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] sm:text-[110px]"
+            className="relative z-10 flex items-center justify-center gap-3"
           >
-            {page.illustrationEmoji}
+            {chapter.id === 'read-s1-c1' && (
+              <UltraCharacterImage characterId="tiga" pose={eggTriggered ? 'beam' : 'idle'} size={132} />
+            )}
+            {chapter.id === 'read-s1-c2' && (
+              <UltraCharacterImage
+                characterId="gomora"
+                monsterMood={page.pageNumber >= 3 ? 'captured' : 'playful'}
+                size={132}
+              />
+            )}
+            {chapter.id === 'read-s1-c4' && (
+              <UltraCharacterImage characterId="z" pose={eggTriggered ? 'cheer' : 'idle'} size={132} />
+            )}
+            <span className="animate-float-slow text-6xl leading-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] sm:text-[92px]">
+              {page.illustrationEmoji}
+            </span>
           </motion.div>
 
           <div className="mt-3 flex gap-3 text-3xl sm:mt-4 sm:gap-4 sm:text-4xl">
@@ -249,14 +268,15 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
           {/* Clickable Interactive Easter Egg (clamped safely on mobile!) */}
           <motion.button
             type="button"
+            whileHover={{ scale: 1.07 }}
             whileTap={{ scale: 0.88 }}
             onClick={handleEasterEgg}
             data-testid="reading-easter-egg"
             style={{
               left: `${Math.min(72, Math.max(28, page.easterEgg.xPercent))}%`,
-              top: `${Math.min(74, Math.max(24, page.easterEgg.yPercent))}%`,
+              top: `${Math.min(76, Math.max(22, page.easterEgg.yPercent))}%`,
             }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 inline-flex max-w-[80%] items-center gap-1 rounded-full border-2 border-amber-300 bg-slate-950/80 px-3 py-1.5 text-xs font-black text-amber-200 shadow-[0_0_24px_rgba(250,204,21,0.7)] sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm"
+            className="absolute z-20 -translate-x-1/2 -translate-y-1/2 inline-flex max-w-[80%] items-center gap-1 rounded-full border-2 border-amber-300 bg-slate-950/85 px-3 py-1.5 text-xs font-black text-amber-200 shadow-[0_0_24px_rgba(250,204,21,0.75)] sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm"
           >
             <span className="text-base sm:text-xl">{page.easterEgg.emoji}</span>
             <span className="truncate">{page.easterEgg.label}</span>

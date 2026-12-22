@@ -63,13 +63,20 @@ body {
   backdrop-filter: blur(12px);
 }
 
-/* Kid-friendly chunky tactile button */
+/* Kid-friendly chunky 3D push-down toy button */
 .kid-btn {
   min-height: 48px;
   min-width: 48px;
   touch-action: manipulation;
   user-select: none;
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  border-bottom-width: 4px;
+  border-bottom-color: rgba(15, 23, 42, 0.32);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 110ms ease, filter 120ms ease;
+}
+
+.kid-btn:active {
+  transform: translateY(3px) scale(0.97);
+  border-bottom-width: 2px;
 }
 
 @media (min-width: 640px) {
@@ -79,8 +86,27 @@ body {
   }
 }
 
-.kid-btn:active {
-  transform: scale(0.95) translateY(2px);
+/* Fullscreen Ultraman Signature Beam burst */
+@keyframes fullBeamSweep {
+  0% { transform: scaleX(0.05) scaleY(0.5); opacity: 0.95; }
+  40% { transform: scaleX(1.05) scaleY(1.25); opacity: 1; }
+  100% { transform: scaleX(1.2) scaleY(0.2); opacity: 0; }
+}
+
+.animate-full-beam {
+  animation: fullBeamSweep 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-shake {
+  animation: gentleShake 0.42s ease-in-out;
 }
 
 /* Drawing & tracing canvas lock */

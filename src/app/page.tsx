@@ -3,12 +3,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Rocket, Star, Sparkles, Volume2, ShieldAlert, Trophy } from 'lucide-react';
+import { Rocket, Star, Sparkles, Volume2, ShieldAlert, Trophy, Zap } from 'lucide-react';
 import { TopBar } from '@/components/shell/TopBar';
 import { UltraCharacterImage } from '@/components/characters/UltraCharacterImage';
 import { StarCompanionSvg } from '@/components/characters/StarCompanionSvg';
+import type { HeroPose } from '@/components/characters/LightHeroSvg';
 import { SUBJECTS } from '@/data/subjects';
 import { ALL_CHAPTERS } from '@/data/curriculum';
+import { ULTRA_BY_ID } from '@/data/ultramanEncyclopedia';
 import { db } from '@/lib/db/dexie';
 import { buildDailyRecommendation } from '@/lib/learning/mastery';
 import type { ChapterProgress, WrongMonsterRecord } from '@/types/learning';
@@ -16,10 +18,16 @@ import { useAppStore } from '@/store/useAppStore';
 import { sfx } from '@/lib/audio/sfx';
 import { ttsClient } from '@/lib/audio/ttsClient';
 
+const PARTNER_HERO_IDS = ['tiga', 'zero', 'z', 'taro', 'blazar'] as const;
+
 export default function GalaxyHomePage() {
-  const { activeProfileId, profile, hydrated } = useAppStore();
+  const { activeProfileId, profile, hydrated, selectedHeroId, setSelectedHeroId } = useAppStore();
   const [progresses, setProgresses] = useState<ChapterProgress[]>([]);
   const [monsters, setMonsters] = useState<WrongMonsterRecord[]>([]);
+  const [heroPose, setHeroPose] = useState<HeroPose>('idle');
+  const [heroBubble, setHeroBubble] = useState<string | null>(null);
+
+  const activeHero = ULTRA_BY_ID[selectedHeroId] ?? ULTRA_BY_ID.tiga;
 
   useEffect(() => {
     if (!hydrated) return;
@@ -64,72 +72,150 @@ export default function GalaxyHomePage() {
     return map;
   }, [progresses]);
 
+  const handleTapHero = () => {
+    setHeroPose('beam');
+    const line = `${activeHero.name}！${activeHero.signatureMove}！${activeHero.catchphrase}`;
+    setHeroBubble(`⚡ ${activeHero.catchphrase}`);
+    sfx.playBeamShot();
+    void ttsClient.speakHero(line);
+    window.setTimeout(() => setHeroPose('idle'), 1100);
+  };
+
+  const handleSwitchPartner = (heroId: string) => {
+    setSelectedHeroId(heroId);
+    const chosen = ULTRA_BY_ID[heroId];
+    if (!chosen) return;
+    setHeroPose('cheer');
+    setHeroBubble(`⚡ 今天由${chosen.name}陪你学习！`);
+    sfx.playStarCollect();
+    void ttsClient.speakHero(`${chosen.name}出击！${chosen.catchphrase}`);
+    window.setTimeout(() => setHeroPose('idle'), 900);
+  };
+
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col pb-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-col pb-14">
       <TopBar />
 
-      {/* Hero Command Deck & Today's Recommended Mission */}
-      <section className="cosmic-card mb-4 grid grid-cols-1 items-center gap-3 rounded-3xl p-4 sm:mb-6 sm:gap-5 sm:rounded-[2rem] sm:p-5 md:grid-cols-12">
-        <div className="flex items-center justify-center gap-2 md:col-span-4">
-          <div className="scale-90 sm:scale-100">
-            <UltraCharacterImage
-              characterId="tiga"
-              pose="idle"
-              customAvatar={profile.customHeroAvatar}
-              size={128}
-              showNameTag
-            />
-          </div>
-          <div className="scale-90 sm:scale-100">
-            <StarCompanionSvg mood="happy" size={64} />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 text-center md:col-span-8 md:text-left">
-          <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-black text-amber-200 sm:text-xs">
-              <Sparkles className="h-3.5 w-3.5" />
-              每日 15 分钟微计划
-            </span>
-            <button
-              type="button"
-              onClick={() => void ttsClient.speakHero(daily.reason)}
-              className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-3 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/35"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              听迪迦说
-            </button>
-          </div>
-
-          <h1 className="text-xl font-black text-white sm:text-3xl">
-            出发吧，{profile.nickname}！守护五颗光之星球！
-          </h1>
-          <p className="text-sm text-sky-100/90 sm:text-base">{daily.reason}</p>
-
-          <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center md:justify-start">
-            {daily.coreChapter && (
-              <Link
-                href={`/learn/${daily.coreChapter.subject}/${daily.coreChapter.id}`}
-                onClick={() => sfx.playStarCollect()}
-                className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-sky-400 px-5 py-3 text-base font-black text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] sm:w-auto sm:px-6 sm:text-lg"
+      {/* Interactive Ultraman Command Deck */}
+      <section className="cosmic-card relative mb-4 overflow-hidden rounded-3xl p-4 sm:mb-6 sm:rounded-[2rem] sm:p-6">
+        <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-12">
+          {/* Interactive Clickable Ultraman Hero + Partner Switcher */}
+          <div className="flex flex-col items-center md:col-span-5">
+            <div className="flex items-end justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleTapHero}
+                data-testid="home-tap-hero"
+                aria-label="点一点奥特曼发射光线"
+                className="group relative flex flex-col items-center focus:outline-none"
               >
-                <Rocket className="h-5 w-5 shrink-0" />
-                <span className="truncate">
-                  今日主线：{daily.coreChapter.emoji} {daily.coreChapter.title}
+                <UltraCharacterImage
+                  characterId={activeHero.id}
+                  pose={heroPose}
+                  customAvatar={profile.customHeroAvatar}
+                  size={136}
+                  showNameTag
+                />
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-black text-amber-200 transition-transform group-hover:scale-105">
+                  <Zap className="h-3 w-3 text-amber-300" />
+                  点我发必杀技！
                 </span>
-              </Link>
-            )}
-            {daily.funChapter && (
-              <Link
-                href={`/learn/${daily.funChapter.subject}/${daily.funChapter.id}`}
-                onClick={() => sfx.playTap()}
-                className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-400/45 bg-emerald-500/20 px-4 py-2.5 text-sm font-black text-emerald-100 hover:bg-emerald-500/35 sm:w-auto sm:px-5 sm:py-3 sm:text-base"
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playStarCollect();
+                  setHeroBubble('✨ 星宝陪你一起加油！');
+                  void ttsClient.speakGuide('星宝来啦！今天你想先去哪一颗星球探险呀？', { instant: true });
+                }}
+                aria-label="点一点星宝"
+                className="transition-transform active:scale-90"
               >
-                <span className="truncate">
-                  趣味拓展：{daily.funChapter.emoji} {daily.funChapter.title}
-                </span>
-              </Link>
+                <StarCompanionSvg mood={heroPose === 'beam' ? 'celebrate' : 'happy'} size={66} />
+              </button>
+            </div>
+
+            {/* 5-Ultraman Partner Switcher */}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+              {PARTNER_HERO_IDS.map((id) => {
+                const h = ULTRA_BY_ID[id];
+                if (!h) return null;
+                const active = id === activeHero.id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleSwitchPartner(id)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-black transition-all ${
+                      active
+                        ? 'border-amber-300 bg-amber-400 text-slate-950 shadow'
+                        : 'border-slate-700 bg-slate-900/80 text-sky-200 hover:border-sky-400'
+                    }`}
+                  >
+                    {h.name.replace('奥特曼', '')}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Greeting + Daily Mission CTA */}
+          <div className="flex flex-col gap-2.5 text-center md:col-span-7 md:text-left">
+            <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-black text-amber-200">
+                <Sparkles className="h-3.5 w-3.5" />
+                每日 15 分钟 · 兴趣启蒙微计划
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playTap();
+                  void ttsClient.speakHero(daily.reason);
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-3 py-1 text-xs font-bold text-sky-100 hover:bg-sky-500/40"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                听{activeHero.name.replace('奥特曼', '')}发布任务
+              </button>
+            </div>
+
+            {heroBubble && (
+              <div className="rounded-2xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2 text-sm font-black text-amber-200">
+                {heroBubble}
+              </div>
             )}
+
+            <h1 className="text-xl font-black text-white sm:text-3xl">
+              出发吧，{profile.nickname}！守护五颗光之星球！
+            </h1>
+            <p className="text-sm leading-relaxed text-sky-100/90 sm:text-base">{daily.reason}</p>
+
+            <div className="mt-1 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-center md:justify-start">
+              {daily.coreChapter && (
+                <Link
+                  href={`/learn/${daily.coreChapter.subject}/${daily.coreChapter.id}`}
+                  onClick={() => sfx.playStarCollect()}
+                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-sky-400 px-5 py-3 text-base font-black text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] sm:w-auto sm:px-6 sm:text-lg"
+                >
+                  <Rocket className="h-5 w-5 shrink-0" />
+                  <span className="truncate">
+                    今日主线：{daily.coreChapter.emoji} {daily.coreChapter.title}
+                  </span>
+                </Link>
+              )}
+              {daily.funChapter && (
+                <Link
+                  href={`/learn/${daily.funChapter.subject}/${daily.funChapter.id}`}
+                  onClick={() => sfx.playTap()}
+                  className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-400/50 bg-emerald-500/20 px-4 py-2.5 text-sm font-black text-emerald-100 hover:bg-emerald-500/35 sm:w-auto sm:px-5 sm:py-3 sm:text-base"
+                >
+                  <span className="truncate">
+                    趣味拓展：{daily.funChapter.emoji} {daily.funChapter.title}
+                  </span>
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -146,6 +232,7 @@ export default function GalaxyHomePage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
           {SUBJECTS.map((subj, idx) => {
             const stat = subjectStarStats[subj.id] ?? { earned: 0, max: 12, completed: 0 };
+            const pct = stat.max > 0 ? Math.min(100, Math.round((stat.earned / stat.max) * 100)) : 0;
             return (
               <motion.div
                 key={subj.id}
@@ -153,7 +240,7 @@ export default function GalaxyHomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
                 whileHover={{ y: -5 }}
-                whileTap={{ scale: 0.97 }}
+                whileTap={{ scale: 0.96 }}
               >
                 <Link
                   href={`/subject/${subj.id}`}
@@ -162,10 +249,14 @@ export default function GalaxyHomePage() {
                     sfx.playStarCollect();
                     void ttsClient.speakHero(subj.voiceIntro);
                   }}
-                  className="cosmic-card group flex h-full flex-col items-center justify-between rounded-3xl p-3.5 text-center transition-all hover:border-amber-300/60 sm:rounded-[2rem] sm:p-5"
+                  className="cosmic-card group relative flex h-full flex-col items-center justify-between overflow-hidden rounded-3xl border-b-4 border-b-slate-950/60 p-3.5 text-center transition-all hover:border-amber-300/70 sm:rounded-[2rem] sm:p-5"
                 >
-                  {/* Glowing Planet Orb + Mentor Badge */}
+                  {/* Orbital Glow Ring + Planet Orb + Mentor Badge */}
                   <div className="relative mb-3 flex items-center justify-center">
+                    <div
+                      className="pointer-events-none absolute h-20 w-20 rounded-full border border-white/20 sm:h-28 sm:w-28"
+                      style={{ transform: 'rotate(-18deg) scaleY(0.55)' }}
+                    />
                     <div
                       className={`animate-float-slow flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br text-3xl shadow-2xl sm:h-24 sm:w-24 sm:text-5xl ${subj.gradient}`}
                       style={{
@@ -180,7 +271,7 @@ export default function GalaxyHomePage() {
                     </span>
                   </div>
 
-                  <div>
+                  <div className="w-full">
                     <div className="text-[11px] font-extrabold tracking-wider text-sky-300 sm:text-xs">
                       {subj.planetName}
                     </div>
@@ -192,12 +283,20 @@ export default function GalaxyHomePage() {
                     </p>
                   </div>
 
-                  {/* Star Progress Pill */}
-                  <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-3 py-1 text-[11px] font-black text-amber-300 sm:mt-4 sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs">
-                    <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300 sm:h-4 sm:w-4" />
-                    <span>
-                      {stat.earned} / {stat.max} 星
-                    </span>
+                  {/* Star Progress Bar + Pill */}
+                  <div className="mt-3 w-full">
+                    <div className="mb-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-300 to-sky-400 transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-3 py-1 text-[11px] font-black text-amber-300 sm:text-xs">
+                      <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+                      <span>
+                        {stat.earned} / {stat.max} 星
+                      </span>
+                    </div>
                   </div>
                 </Link>
               </motion.div>
@@ -207,7 +306,7 @@ export default function GalaxyHomePage() {
       </section>
 
       {/* Bottom Adventure Modules: Ultraman Encyclopedia, Monster Arena & Hero Base */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
         <Link
           href="/encyclopedia"
           data-testid="home-encyclopedia-card"
@@ -215,16 +314,14 @@ export default function GalaxyHomePage() {
             sfx.playStarCollect();
             void ttsClient.speakHero('欢迎进入光之国奥特曼大百科！快来看看迪迦、赛罗和哥莫拉的小秘密吧！');
           }}
-          className="cosmic-card flex items-center justify-between rounded-3xl border-sky-400/50 bg-gradient-to-br from-sky-900/70 via-indigo-900/75 to-slate-950/90 p-5 transition-all hover:border-amber-300"
+          className="cosmic-card flex items-center justify-between rounded-3xl border-b-4 border-sky-400/50 bg-gradient-to-br from-sky-900/70 via-indigo-900/75 to-slate-950/90 p-4 transition-all hover:border-amber-300 sm:p-5"
         >
           <div className="flex items-center gap-3.5">
-            <UltraCharacterImage characterId="zero" size={74} />
+            <UltraCharacterImage characterId="zero" size={70} />
             <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-lg font-black text-amber-300">📚 奥特曼大百科</h3>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-sky-100/90">
-                迪迦、赛罗、泽塔、哥莫拉、巴尔坦星人纯科普 + 有声成长小故事！
+              <h3 className="text-base font-black text-amber-300 sm:text-lg">📚 奥特曼大百科</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-sky-100/90">
+                16 位奥特曼与经典怪兽纯科普、必杀技体验 + 有声成长故事！
               </p>
             </div>
           </div>
@@ -233,20 +330,20 @@ export default function GalaxyHomePage() {
         <Link
           href="/monsters"
           onClick={() => sfx.playTap()}
-          className="cosmic-card flex items-center justify-between rounded-3xl p-5 transition-colors hover:border-purple-400/60"
+          className="cosmic-card flex items-center justify-between rounded-3xl border-b-4 border-purple-500/40 p-4 transition-colors hover:border-purple-400 sm:p-5"
         >
           <div className="flex items-center gap-3.5">
-            <UltraCharacterImage characterId="baltan" size={72} />
+            <UltraCharacterImage characterId="baltan" size={68} />
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-black text-white">淘气怪兽捕捉录</h3>
+                <h3 className="text-base font-black text-white sm:text-lg">淘气怪兽捕捉录</h3>
                 {daily.dueMonsterCount > 0 && (
                   <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-black text-white">
                     {daily.dueMonsterCount}
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-purple-200/85">
+              <p className="mt-0.5 text-xs leading-relaxed text-purple-200/85">
                 巴尔坦星人、杰顿和卡内贡逃到这里啦，答对 2 次收服进图鉴！
               </p>
             </div>
@@ -257,15 +354,15 @@ export default function GalaxyHomePage() {
         <Link
           href="/base"
           onClick={() => sfx.playTap()}
-          className="cosmic-card flex items-center justify-between rounded-3xl p-5 transition-colors hover:border-amber-400/60"
+          className="cosmic-card flex items-center justify-between rounded-3xl border-b-4 border-amber-500/40 p-4 transition-colors hover:border-amber-400 sm:p-5"
         >
           <div className="flex items-center gap-3.5">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-3xl">
               🏆
             </span>
             <div>
-              <h3 className="text-lg font-black text-white">光之基地 & 画廊</h3>
-              <p className="mt-1 text-xs leading-relaxed text-amber-100/85">
+              <h3 className="text-base font-black text-white sm:text-lg">光之基地 & 画廊</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-amber-100/85">
                 已点亮 {profile.unlockedBadges.length} 枚奥特徽章 · 欣赏我的星空画作！
               </p>
             </div>

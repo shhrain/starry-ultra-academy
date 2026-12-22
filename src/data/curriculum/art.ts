@@ -75,6 +75,29 @@ export const GUIDED_DRAWING_TEMPLATES: GuidedDrawingTemplate[] = [
       },
     ],
   },
+  {
+    id: 'guide-gomora',
+    title: '古代怪兽哥莫拉',
+    emoji: '🦖',
+    voiceIntro: '一起来画人气明星怪兽哥莫拉！先画它大大的月牙犄角吧！',
+    steps: [
+      {
+        instruction: '第 1 步：画出哥莫拉头顶超威风的一对月牙大角！',
+        svgPath: 'M 190 155 Q 110 70 175 45 Q 165 110 220 135 M 330 155 Q 410 70 345 45 Q 355 110 300 135',
+        strokeColor: '#D97706',
+      },
+      {
+        instruction: '第 2 步：画出圆鼓鼓的恐龙脑袋和鼻尖小尖角！',
+        svgPath: 'M 180 145 Q 260 115 340 145 Q 375 235 335 320 Q 260 360 185 320 Q 145 235 180 145 Z M 260 175 L 278 215 L 242 215 Z',
+        strokeColor: '#F59E0B',
+      },
+      {
+        instruction: '第 3 步：添上神气的大眼睛和开心笑嘴，小哥莫拉画好啦！',
+        svgPath: 'M 215 230 m -12 0 a 12 12 0 1 0 24 0 a 12 12 0 1 0 -24 0 M 305 230 m -12 0 a 12 12 0 1 0 24 0 a 12 12 0 1 0 -24 0 M 220 285 Q 260 315 300 285',
+        strokeColor: '#EF4444',
+      },
+    ],
+  },
 ];
 
 export const PIANO_KEYS = [
@@ -126,6 +149,22 @@ export const PIANO_SONGS: PianoSong[] = [
       { noteIndex: 2, lyric: '跑' },
       { noteIndex: 3, lyric: '得' },
       { noteIndex: 4, lyric: '快' },
+    ],
+  },
+  {
+    id: 'ultra-march',
+    title: '奥特光之进行曲',
+    emoji: '⚡',
+    notes: [
+      { noteIndex: 0, lyric: '光' },
+      { noteIndex: 2, lyric: '之' },
+      { noteIndex: 4, lyric: '战' },
+      { noteIndex: 7, lyric: '士' },
+      { noteIndex: 4, lyric: '冲' },
+      { noteIndex: 5, lyric: '向' },
+      { noteIndex: 4, lyric: '星' },
+      { noteIndex: 2, lyric: '空' },
+      { noteIndex: 0, lyric: '耶' },
     ],
   },
 ];

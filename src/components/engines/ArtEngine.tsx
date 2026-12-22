@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
 import { motion } from 'framer-motion';
 import {
   Sparkles,
@@ -280,6 +281,16 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
           void ttsClient.speakGuide(`${recipe.name}，${recipe.en}！${recipe.tip}`);
           if (next[0] !== next[1] && !discoveredMixes.includes(key)) {
             setDiscoveredMixes((prev) => [...prev, key]);
+            try {
+              void confetti({
+                particleCount: 45,
+                spread: 60,
+                origin: { y: 0.6 },
+                colors: [recipe.hex, '#FACC15', '#FFFFFF'],
+              });
+            } catch {
+              // Ignore
+            }
           }
         }
       }

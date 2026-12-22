@@ -10,7 +10,7 @@ import {
 } from '@/lib/db/dexie';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncWithSupabase } from '@/lib/supabase/sync';
-import { ttsClient } from '@/lib/audio/ttsClient';
+import { ttsClient, type VoiceMode } from '@/lib/audio/ttsClient';
 import { sfx } from '@/lib/audio/sfx';
 
 export type TimerState = 'normal' | 'warning' | 'resting';
@@ -20,6 +20,8 @@ interface AppState {
   activeProfileId: string;
   profile: ChildProfile;
   profiles: ChildProfile[];
+  selectedHeroId: string;
+  voiceMode: VoiceMode;
   audioUnlocked: boolean;
   muted: boolean;
   speechRate: number;
@@ -34,6 +36,8 @@ interface AppState {
   refreshProfileData: () => Promise<void>;
   switchProfile: (profileId: string) => Promise<void>;
   createNewProfile: (nickname: string, ageMonths?: number) => Promise<ChildProfile>;
+  setSelectedHeroId: (heroId: string) => void;
+  setVoiceMode: (mode: VoiceMode) => void;
   unlockAudio: () => void;
   toggleMute: () => void;
   setSpeechRate: (rate: number) => void;
@@ -56,6 +60,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeProfileId: DEFAULT_PROFILE_ID,
   profile: createDefaultProfile(DEFAULT_PROFILE_ID, '小小光之战士'),
   profiles: [],
+  selectedHeroId: 'tiga',
+  voiceMode: 'auto',
   audioUnlocked: false,
   muted: false,
   speechRate: 0.95,
@@ -92,11 +98,18 @@ export const useAppStore = create<AppState>((set, get) => ({
           return all.filter((m) => m.status === 'escaped').length;
         });
 
+      const savedHero =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('starry-selected-hero') || 'tiga'
+          : 'tiga';
+
       set({
         hydrated: true,
         activeProfileId: active.id,
         profile: active,
         profiles: allProfiles,
+        selectedHeroId: savedHero,
+        voiceMode: ttsClient.getVoiceMode(),
         todaySeconds,
         escapedMonsterCount,
         syncState: isSupabaseConfigured() ? 'idle' : 'local_only',
@@ -153,6 +166,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ profiles: allProfiles });
     await get().switchProfile(profile.id);
     return profile;
+  },
+
+  setSelectedHeroId: (heroId: string) => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('starry-selected-hero', heroId);
+    }
+    set({ selectedHeroId: heroId });
+  },
+
+  setVoiceMode: (mode: VoiceMode) => {
+    ttsClient.setVoiceMode(mode);
+    set({ voiceMode: mode });
   },
 
   unlockAudio: () => {

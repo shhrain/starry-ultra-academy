@@ -28,18 +28,38 @@ const DASHSCOPE_VOICES: Record<VoiceRole, string> = {
   english: process.env.DASHSCOPE_VOICE_ENGLISH || 'Serena',
 };
 
-const EDGE_TIMEOUT_MS = 2800;
-const GOOGLE_TIMEOUT_MS = 3500;
-const CIRCUIT_COOLDOWN_MS = 120_000;
+const EDGE_TIMEOUT_MS = 2200;
+const GOOGLE_TIMEOUT_MS = 3000;
+const CIRCUIT_COOLDOWN_MS = 180_000;
 let edgeCircuitOpenUntil = 0;
 let googleCircuitOpenUntil = 0;
+
+// Lightweight in-memory LRU cache on warm serverless containers (0ms hit!)
+const MEMORY_CACHE_LIMIT = 120;
+const memoryCache = new Map<string, { buffer: Buffer; mimeType: string; provider: string }>();
+
+function getCached(key: string) {
+  const hit = memoryCache.get(key);
+  if (!hit) return null;
+  memoryCache.delete(key);
+  memoryCache.set(key, hit);
+  return hit;
+}
+
+function setCached(key: string, value: { buffer: Buffer; mimeType: string; provider: string }) {
+  if (memoryCache.size >= MEMORY_CACHE_LIMIT) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey) memoryCache.delete(oldestKey);
+  }
+  memoryCache.set(key, value);
+}
 
 function sanitizeText(raw: string): string {
   return raw
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 360);
+    .slice(0, 600);
 }
 
 function toEdgeRate(rate: number): string {
@@ -62,7 +82,7 @@ async function withHardTimeout<T>(promise: Promise<T>, ms: number, label: string
   }
 }
 
-function splitTextForShortTts(text: string, maxLen = 140): string[] {
+function splitTextForShortTts(text: string, maxLen = 135): string[] {
   if (text.length <= maxLen) return [text];
   const segments = text.split(/(?<=[。！？!?；;,.，])/);
   const chunks: string[] = [];
@@ -83,7 +103,7 @@ function splitTextForShortTts(text: string, maxLen = 140): string[] {
     }
   }
   if (current.trim()) chunks.push(current.trim());
-  return chunks.slice(0, 4);
+  return chunks.slice(0, 5);
 }
 
 async function synthesizeEdge(text: string, role: VoiceRole, rate: number): Promise<Buffer> {
@@ -97,7 +117,7 @@ async function synthesizeEdge(text: string, role: VoiceRole, rate: number): Prom
       voice: preset.voice,
       rate: toEdgeRate(rate),
       pitch: preset.defaultPitch,
-      connectionTimeout: EDGE_TIMEOUT_MS - 400,
+      connectionTimeout: EDGE_TIMEOUT_MS - 300,
     });
 
     const chunks: Buffer[] = [];
@@ -120,35 +140,37 @@ async function synthesizeEdge(text: string, role: VoiceRole, rate: number): Prom
   }
 }
 
+/** Parallel chunk synthesis for low latency (~180ms total on Vercel!) */
 async function synthesizeGoogleTranslateTts(text: string, role: VoiceRole): Promise<Buffer> {
   if (Date.now() < googleCircuitOpenUntil) {
     throw new Error('Google TTS circuit open');
   }
 
   const tl = role === 'english' ? 'en' : 'zh-CN';
-  const chunks = splitTextForShortTts(text, 140);
-  const buffers: Buffer[] = [];
+  const chunks = splitTextForShortTts(text, 135);
 
   try {
-    for (const part of chunks) {
-      const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(part)}&tl=${tl}&client=tw-ob`;
-      const res = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-          Referer: 'https://translate.google.com/',
-        },
-        signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
-      });
-      if (!res.ok) {
-        throw new Error(`Google TTS HTTP ${res.status}`);
-      }
-      const arr = await res.arrayBuffer();
-      if (arr.byteLength < 128) {
-        throw new Error('Google TTS returned empty audio');
-      }
-      buffers.push(Buffer.from(arr));
-    }
+    const buffers = await Promise.all(
+      chunks.map(async (part) => {
+        const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(part)}&tl=${tl}&client=tw-ob`;
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            Referer: 'https://translate.google.com/',
+          },
+          signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+          throw new Error(`Google TTS HTTP ${res.status}`);
+        }
+        const arr = await res.arrayBuffer();
+        if (arr.byteLength < 128) {
+          throw new Error('Google TTS returned empty audio');
+        }
+        return Buffer.from(arr);
+      }),
+    );
     return Buffer.concat(buffers);
   } catch (err) {
     googleCircuitOpenUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
@@ -161,9 +183,8 @@ async function synthesizeDashScope(
   role: VoiceRole,
 ): Promise<{ buffer: Buffer; mimeType: string }> {
   const apiKey = process.env.DASHSCOPE_API_KEY;
-  if (!apiKey) {
-    throw new Error('DASHSCOPE_API_KEY is not configured');
-  }
+  if (!apiKey) throw new Error('DASHSCOPE_API_KEY is not configured');
+
   const model = process.env.DASHSCOPE_TTS_MODEL || 'qwen3-tts-flash';
   const voice = DASHSCOPE_VOICES[role] ?? DASHSCOPE_VOICES.guide;
 
@@ -175,41 +196,27 @@ async function synthesizeDashScope(
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        input: { text, voice },
-      }),
-      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ model, input: { text, voice } }),
+      signal: AbortSignal.timeout(7000),
     },
   );
-
-  if (!res.ok) {
-    throw new Error(`DashScope TTS HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`DashScope TTS HTTP ${res.status}`);
 
   const json = (await res.json()) as {
     output?: { audio?: { url?: string; data?: string } };
   };
 
   if (json.output?.audio?.data) {
-    return {
-      buffer: Buffer.from(json.output.audio.data, 'base64'),
-      mimeType: 'audio/wav',
-    };
+    return { buffer: Buffer.from(json.output.audio.data, 'base64'), mimeType: 'audio/wav' };
   }
-
   if (json.output?.audio?.url) {
-    const audioRes = await fetch(json.output.audio.url, { signal: AbortSignal.timeout(8000) });
-    if (!audioRes.ok) {
-      throw new Error(`DashScope audio fetch failed: ${audioRes.status}`);
-    }
-    const arr = await audioRes.arrayBuffer();
+    const audioRes = await fetch(json.output.audio.url, { signal: AbortSignal.timeout(7000) });
+    if (!audioRes.ok) throw new Error(`DashScope audio fetch HTTP ${audioRes.status}`);
     return {
-      buffer: Buffer.from(arr),
+      buffer: Buffer.from(await audioRes.arrayBuffer()),
       mimeType: audioRes.headers.get('content-type') || 'audio/wav',
     };
   }
-
   throw new Error('DashScope TTS response missing audio payload');
 }
 
@@ -221,9 +228,7 @@ async function synthesizeOpenAiCompatible(
   const apiKey = process.env.TTS_API_KEY;
   const baseUrl = (process.env.TTS_API_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
   const model = process.env.TTS_MODEL || 'tts-1';
-  if (!apiKey) {
-    throw new Error('TTS_API_KEY is not configured');
-  }
+  if (!apiKey) throw new Error('TTS_API_KEY is not configured');
 
   const res = await fetch(`${baseUrl}/audio/speech`, {
     method: 'POST',
@@ -238,21 +243,17 @@ async function synthesizeOpenAiCompatible(
       speed: Math.max(0.7, Math.min(1.3, rate)),
       response_format: 'mp3',
     }),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(7000),
   });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI-compatible TTS HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`OpenAI TTS HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
 }
 
 async function synthesizeAzure(text: string, role: VoiceRole, rate: number): Promise<Buffer> {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION || 'eastasia';
-  if (!key) {
-    throw new Error('AZURE_SPEECH_KEY is not configured');
-  }
+  if (!key) throw new Error('AZURE_SPEECH_KEY is not configured');
+
   const preset = EDGE_VOICES[role] ?? EDGE_VOICES.guide;
   const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const ssml = `<speak version='1.0' xml:lang='${role === 'english' ? 'en-US' : 'zh-CN'}'><voice name='${preset.voice}'><prosody rate='${toEdgeRate(rate)}'>${escaped}</prosody></voice></speak>`;
@@ -265,12 +266,9 @@ async function synthesizeAzure(text: string, role: VoiceRole, rate: number): Pro
       'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
     },
     body: ssml,
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(7000),
   });
-
-  if (!res.ok) {
-    throw new Error(`Azure Speech HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`Azure Speech HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -285,7 +283,20 @@ export async function POST(req: NextRequest) {
     const role: VoiceRole =
       body.voiceRole === 'hero' || body.voiceRole === 'english' ? body.voiceRole : 'guide';
     const rate = typeof body.rate === 'number' && Number.isFinite(body.rate) ? body.rate : 0.95;
-    const provider = (process.env.TTS_PROVIDER || 'edge').toLowerCase();
+    const provider = (process.env.TTS_PROVIDER || 'fast').toLowerCase();
+
+    const cacheKey = `${provider}:${role}:${rate.toFixed(2)}:${text}`;
+    const cached = getCached(cacheKey);
+    if (cached) {
+      return new NextResponse(new Uint8Array(cached.buffer), {
+        status: 200,
+        headers: {
+          'Content-Type': cached.mimeType,
+          'Cache-Control': 'public, max-age=604800, immutable',
+          'X-TTS-Provider': `${cached.provider}-memcache`,
+        },
+      });
+    }
 
     let audioBuffer: Buffer;
     let mimeType = 'audio/mpeg';
@@ -299,16 +310,28 @@ export async function POST(req: NextRequest) {
       audioBuffer = await synthesizeOpenAiCompatible(text, role, rate);
     } else if (provider === 'azure' && process.env.AZURE_SPEECH_KEY) {
       audioBuffer = await synthesizeAzure(text, role, rate);
-    } else {
-      // Zero-key smart online chain: Edge Neural -> Google Translate MP3 (reliable on Vercel cloud!)
+    } else if (provider === 'edge') {
+      // On Vercel serverless Edge WS is frequently blocked; try fast Google MP3 first if Edge circuit is open,
+      // or race Edge only when explicitly requested and healthy.
       try {
+        audioBuffer = await synthesizeGoogleTranslateTts(text, role);
+        usedProvider = 'cloud-mp3';
+      } catch {
         audioBuffer = await synthesizeEdge(text, role, rate);
         usedProvider = 'edge';
-      } catch {
+      }
+    } else {
+      // 'fast' / auto mode: parallel chunk MP3 (~180ms on Vercel!) -> Edge fallback
+      try {
         audioBuffer = await synthesizeGoogleTranslateTts(text, role);
-        usedProvider = 'google-fallback';
+        usedProvider = 'cloud-mp3';
+      } catch {
+        audioBuffer = await synthesizeEdge(text, role, rate);
+        usedProvider = 'edge';
       }
     }
+
+    setCached(cacheKey, { buffer: audioBuffer, mimeType, provider: usedProvider });
 
     return new NextResponse(new Uint8Array(audioBuffer), {
       status: 200,

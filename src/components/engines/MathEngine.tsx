@@ -25,10 +25,15 @@ interface MathEngineProps {
   onFinish: (result: EngineFinishPayload) => void;
 }
 
+const XYLOPHONE_FREQS = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
+
 export function MathEngine({ chapter, onFinish }: MathEngineProps) {
   const { activeProfileId, profile } = useAppStore();
   const [index, setIndex] = useState(0);
   const [countedIndices, setCountedIndices] = useState<number[]>([]);
+  const [movedToLumi, setMovedToLumi] = useState(0);
+  const [wrongShakeOpt, setWrongShakeOpt] = useState<number | null>(null);
+  const [idleNudge, setIdleNudge] = useState(false);
   const [attemptsOnCurrent, setAttemptsOnCurrent] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [heroPose, setHeroPose] = useState<HeroPose>('idle');
@@ -47,6 +52,9 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
   useEffect(() => {
     if (!question) return;
     setCountedIndices([]);
+    setMovedToLumi(0);
+    setWrongShakeOpt(null);
+    setIdleNudge(false);
     setAttemptsOnCurrent(0);
     setShowHint(false);
     setHeroPose('idle');
@@ -62,6 +70,12 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
         { text: nextQ.prompt, voiceRole: 'hero' },
       ]);
     }
+
+    // Khan Academy Kids style gentle 12-second idle nudge
+    const idleTimer = window.setTimeout(() => {
+      setIdleNudge(true);
+    }, 12000);
+    return () => window.clearTimeout(idleTimer);
   }, [index, question, chapter.questions]);
 
   if (!question) return null;
@@ -73,11 +87,26 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
   };
 
   const handleCountTap = (itemIdx: number) => {
+    setIdleNudge(false);
     if (countedIndices.includes(itemIdx)) return;
     const next = [...countedIndices, itemIdx];
     setCountedIndices(next);
-    sfx.playStarCollect();
-    void ttsClient.speakGuide(`${next.length}`);
+    const freq = XYLOPHONE_FREQS[(next.length - 1) % XYLOPHONE_FREQS.length];
+    sfx.playPianoNote(freq);
+    void ttsClient.speakGuide(`${next.length}`, { instant: true });
+  };
+
+  const handleTapDecomposeGem = () => {
+    setIdleNudge(false);
+    const maxMissing = Math.max(0, (question.total ?? 5) - (question.knownPart ?? 1));
+    const nextVal = movedToLumi >= maxMissing ? 0 : movedToLumi + 1;
+    setMovedToLumi(nextVal);
+    if (nextVal > 0) {
+      sfx.playPianoNote(XYLOPHONE_FREQS[(nextVal - 1) % XYLOPHONE_FREQS.length]);
+      void ttsClient.speakGuide(`${nextVal}`, { instant: true });
+    } else {
+      sfx.playTap();
+    }
   };
 
   const advance = () => {
@@ -137,7 +166,10 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
       return;
     }
 
-    // Wrong answer — gentle scaffolding first!
+    // Wrong answer — gentle shake + scaffolding first!
+    setIdleNudge(false);
+    setWrongShakeOpt(chosen);
+    window.setTimeout(() => setWrongShakeOpt(null), 480);
     const nextAttempts = attemptsOnCurrent + 1;
     setAttemptsOnCurrent(nextAttempts);
     sfx.playMonsterEscape();
@@ -236,8 +268,14 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
               <div className="mt-2 flex flex-wrap gap-1.5 lg:mt-3 lg:justify-center lg:gap-2">
                 <button
                   type="button"
-                  onClick={() => void ttsClient.speakHero(question.prompt)}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/40 sm:px-4 sm:py-2 sm:text-sm"
+                  onClick={() => {
+                    setIdleNudge(false);
+                    sfx.playTap();
+                    void ttsClient.speakHero(question.prompt);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/40 sm:px-4 sm:py-2 sm:text-sm ${
+                    idleNudge ? 'animate-pulse ring-2 ring-amber-300' : ''
+                  }`}
                 >
                   <Volume2 className="h-4 w-4" />
                   再听一遍
@@ -370,10 +408,27 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
                       ))}
                     </div>
                   </div>
-                  <div className="rounded-2xl border-2 border-dashed border-amber-500 bg-amber-50/70 p-4 text-center">
-                    <div className="text-xs font-bold text-amber-700">星宝还能分到</div>
-                    <div className="text-4xl font-black text-amber-600">?</div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleTapDecomposeGem}
+                    className="rounded-2xl border-3 border-dashed border-amber-500 bg-amber-50/85 p-3.5 text-center transition-transform active:scale-95 sm:p-4"
+                  >
+                    <div className="text-xs font-bold text-amber-700">
+                      点这里分给星宝！({movedToLumi > 0 ? `已放 ${movedToLumi} 颗` : '点一点试试'})
+                    </div>
+                    <div className="text-3xl font-black text-amber-600 sm:text-4xl">
+                      {movedToLumi > 0 ? movedToLumi : '?'}
+                    </div>
+                    {movedToLumi > 0 && (
+                      <div className="mt-1 flex flex-wrap justify-center gap-1">
+                        {Array.from({ length: movedToLumi }).map((_, i) => (
+                          <span key={i} className="text-xl">
+                            {question.itemEmoji}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
                 </div>
               </div>
             )}
@@ -456,7 +511,9 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
                 whileTap={{ scale: 0.94 }}
                 onClick={() => void handleSelectOption(opt)}
                 data-testid={`math-option-${opt}`}
-                className="kid-btn rounded-2xl border-3 border-sky-300 bg-gradient-to-b from-white to-sky-50 py-3.5 text-3xl font-black text-slate-900 shadow-md hover:border-amber-400 hover:bg-amber-50 disabled:opacity-60 sm:py-5 sm:text-4xl"
+                className={`kid-btn rounded-2xl border-3 border-sky-300 bg-gradient-to-b from-white to-sky-50 py-3.5 text-3xl font-black text-slate-900 shadow-md hover:border-amber-400 hover:bg-amber-50 disabled:opacity-60 sm:py-5 sm:text-4xl ${
+                  wrongShakeOpt === opt ? 'animate-shake border-rose-400 bg-rose-50' : ''
+                }`}
               >
                 {opt}
               </motion.button>

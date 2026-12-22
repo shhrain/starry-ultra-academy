@@ -24,6 +24,8 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
   const [itemIndex, setItemIndex] = useState(0);
   const [step, setStep] = useState<ChineseStep>('discover');
   const [heroPose, setHeroPose] = useState<HeroPose>('idle');
+  const [showPictographMode, setShowPictographMode] = useState(true);
+  const [wrongCharShake, setWrongCharShake] = useState<string | null>(null);
   const [attemptsOnRecog, setAttemptsOnRecog] = useState(0);
   const [traceDone, setTraceDone] = useState(false);
   const [traceMessage, setTraceMessage] = useState('用小手指顺着发光提示描一描吧！');
@@ -167,10 +169,15 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
 
     const nextAttempts = attemptsOnRecog + 1;
     setAttemptsOnRecog(nextAttempts);
+    setWrongCharShake(picked);
+    window.setTimeout(() => setWrongCharShake(null), 460);
     sfx.playMonsterEscape();
 
     if (nextAttempts === 1) {
-      void ttsClient.speakGuide(`差点就对啦！记住口诀：${item.mnemonic} 再找找“${item.char}”！`);
+      void ttsClient.speakGuide(
+        `你点的是“${picked}”哦！我们要找的是“${item.char}”，记住口诀：${item.mnemonic}`,
+        { instant: true },
+      );
     } else {
       void ttsClient.speakGuide(`这个是“${picked}”，我们要找的“${item.char}”先记到怪兽捕捉录里，我们先去描红记住它！`);
       await recordQuestionOutcome({
@@ -274,22 +281,31 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
         <div className="eye-care-paper flex flex-col items-center justify-between rounded-3xl p-4 sm:p-6 lg:col-span-8">
           {step === 'discover' && (
             <div className="flex w-full flex-col items-center text-center">
-              <div className="flex items-center gap-5 sm:gap-8">
-                <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-amber-100 text-5xl shadow-inner sm:h-32 sm:w-32 sm:text-7xl">
-                  {item.emoji}
+              {/* Hongen-style Interactive Pictograph <-> Character Flip Card */}
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playStarCollect();
+                  setShowPictographMode((v) => !v);
+                  void ttsClient.speakGuide(`${item.char}，${item.meaning}！`, { instant: true });
+                }}
+                className="group flex items-center gap-5 rounded-3xl border-3 border-amber-300 bg-gradient-to-b from-amber-50 to-white px-6 py-4 shadow-md transition-transform active:scale-95 sm:gap-8 sm:px-8 sm:py-5"
+              >
+                <div className="flex h-24 w-24 flex-col items-center justify-center rounded-3xl bg-amber-100 text-5xl shadow-inner sm:h-32 sm:w-32 sm:text-7xl">
+                  <span>{item.emoji}</span>
+                  <span className="mt-0.5 text-[10px] font-black text-amber-700">
+                    {showPictographMode ? '点我变身' : '象形画'}
+                  </span>
                 </div>
+                <span className="text-2xl font-black text-amber-400">⇄</span>
                 <div className="flex flex-col items-center">
                   <span className="text-lg font-bold text-rose-500 sm:text-xl">{item.pinyin}</span>
-                  <button
-                    type="button"
-                    onClick={() => void ttsClient.speakGuide(item.char)}
-                    className="text-7xl font-black text-slate-900 transition-transform active:scale-95 sm:text-8xl"
-                  >
+                  <span className="text-7xl font-black text-slate-900 sm:text-8xl">
                     {item.char}
-                  </button>
+                  </span>
                   <span className="mt-1 text-sm font-bold text-slate-600 sm:text-base">{item.meaning}</span>
                 </div>
-              </div>
+              </button>
 
               <div className="mt-4 flex flex-wrap justify-center gap-2 sm:mt-6 sm:gap-3">
                 {item.words.map((w) => (
@@ -298,9 +314,9 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
                     type="button"
                     onClick={() => {
                       sfx.playTap();
-                      void ttsClient.speakGuide(w);
+                      void ttsClient.speakGuide(w, { instant: true });
                     }}
-                    className="rounded-2xl border-2 border-rose-200 bg-rose-50 px-3.5 py-2 text-base font-black text-rose-700 hover:bg-rose-100 sm:px-5 sm:py-2.5 sm:text-xl"
+                    className="kid-btn rounded-2xl border-2 border-rose-200 bg-rose-50 px-3.5 py-2 text-base font-black text-rose-700 hover:bg-rose-100 sm:px-5 sm:py-2.5 sm:text-xl"
                   >
                     🔊 {w}
                   </button>
@@ -348,7 +364,9 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
                     whileTap={{ scale: 0.94 }}
                     onClick={() => void handleRecogSelect(ch)}
                     data-testid={`cn-choice-${ch}`}
-                    className="kid-btn rounded-3xl border-3 border-amber-300 bg-white py-6 text-6xl font-black text-slate-900 shadow-md hover:border-rose-400 hover:bg-rose-50"
+                    className={`kid-btn rounded-3xl border-3 border-amber-300 bg-white py-6 text-6xl font-black text-slate-900 shadow-md hover:border-rose-400 hover:bg-rose-50 ${
+                      wrongCharShake === ch ? 'animate-shake border-rose-500 bg-rose-100' : ''
+                    }`}
                   >
                     {ch}
                   </motion.button>

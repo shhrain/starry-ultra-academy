@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Volume2,
   BookOpen,
@@ -27,6 +27,7 @@ export default function UltramanEncyclopediaPage() {
   const [tab, setTab] = useState<'ultraman' | 'kaiju'>('ultraman');
   const [selectedId, setSelectedId] = useState<string>('tiga');
   const [heroPose, setHeroPose] = useState<'idle' | 'beam' | 'cheer'>('idle');
+  const [beamBanner, setBeamBanner] = useState<string | null>(null);
   const [solvedQuizIds, setSolvedQuizIds] = useState<string[]>([]);
   const [quizFeedback, setQuizFeedback] = useState<string | null>(null);
   const [activeStoryPara, setActiveStoryPara] = useState<number | null>(null);
@@ -41,13 +42,13 @@ export default function UltramanEncyclopediaPage() {
 
   const handleSelectEntry = (item: UltraEncyclopediaEntry) => {
     setSelectedId(item.id);
-    setHeroPose('idle');
+    setHeroPose('cheer');
     setQuizFeedback(null);
     setActiveStoryPara(null);
+    setBeamBanner(null);
     sfx.playTap();
-    void ttsClient.speakHero(
-      `${item.name}！${item.alias}！${item.catchphrase}`,
-    );
+    void ttsClient.speakHero(`${item.name}！${item.alias}！${item.catchphrase}`);
+    window.setTimeout(() => setHeroPose('idle'), 700);
   };
 
   const handleSwitchTab = (nextTab: 'ultraman' | 'kaiju') => {
@@ -57,8 +58,22 @@ export default function UltramanEncyclopediaPage() {
       setSelectedId(first.id);
       setQuizFeedback(null);
       setActiveStoryPara(null);
+      setBeamBanner(null);
     }
     sfx.playTap();
+  };
+
+  const triggerSignatureMove = () => {
+    setHeroPose('beam');
+    setBeamBanner(`⚡ ${entry.name} · ${entry.signatureMove}！`);
+    sfx.playBeamShot();
+    void ttsClient.speakHero(`${entry.name}，发射${entry.signatureMove}！${entry.catchphrase}`, {
+      instant: true,
+    });
+    window.setTimeout(() => {
+      setHeroPose('idle');
+      setBeamBanner(null);
+    }, 1450);
   };
 
   const speakFullBio = () => {
@@ -67,11 +82,17 @@ export default function UltramanEncyclopediaPage() {
     void ttsClient.speakHero(bioText);
   };
 
-  const speakStory = () => {
+  const speakFullStory = () => {
     sfx.playTap();
-    setActiveStoryPara(0);
-    const fullStory = `${entry.storyTitle}。${entry.storyParagraphs.join(' ')}`;
-    void ttsClient.speakGuide(fullStory);
+    void ttsClient.speakParagraphs(
+      [`光之成长小故事，${entry.storyTitle}。`, ...entry.storyParagraphs],
+      {
+        voiceRole: 'guide',
+        onParagraphStart: (i) => {
+          setActiveStoryPara(i === 0 ? 0 : i - 1);
+        },
+      },
+    );
   };
 
   const handleAnswerQuiz = async (idx: number) => {
@@ -89,9 +110,7 @@ export default function UltramanEncyclopediaPage() {
         const current = await db.profiles.get(activeProfileId);
         if (current) {
           const badges = new Set(current.unlockedBadges);
-          if (nextSolved.length >= 2) {
-            badges.add('badge-ultra-scholar');
-          }
+          if (nextSolved.length >= 2) badges.add('badge-ultra-scholar');
           const updated = {
             ...current,
             energyCrystals: current.energyCrystals + 5,
@@ -112,13 +131,39 @@ export default function UltramanEncyclopediaPage() {
     } else {
       sfx.playMonsterEscape();
       setQuizFeedback('差一点点哦！再听一遍上面的科普小秘密再选吧！');
-      void ttsClient.speakGuide('差一点点哦，再仔细听一听或者看一看上面的介绍再选吧！');
+      void ttsClient.speakGuide('差一点点哦，再仔细听一听上面的介绍再选吧！', { instant: true });
     }
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 pb-12">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-16 sm:gap-5">
       <TopBar backHref="/" backLabel="返回星海大厅" title="📚 光之国 · 奥特曼与怪兽大百科" />
+
+      {/* Fullscreen Signature Beam FX Banner */}
+      <AnimatePresence>
+        {beamBanner && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-sky-950/35 backdrop-blur-[2px]"
+          >
+            <div
+              className="animate-full-beam h-14 w-full origin-left shadow-[0_0_60px_#38bdf8,0_0_100px_#facc15]"
+              style={{
+                background: `linear-gradient(90deg, #ffffff 0%, ${entry.accentHex} 45%, #fde047 100%)`,
+              }}
+            />
+            <motion.div
+              initial={{ scale: 0.7 }}
+              animate={{ scale: 1.08 }}
+              className="absolute rounded-full border-4 border-amber-300 bg-slate-950/90 px-6 py-3 text-xl font-black text-amber-200 shadow-2xl sm:text-3xl"
+            >
+              {beamBanner}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Category Tabs */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -150,12 +195,12 @@ export default function UltramanEncyclopediaPage() {
         </div>
 
         <span className="hidden rounded-full bg-amber-400/15 px-4 py-1.5 text-xs font-black text-amber-200 sm:inline">
-          纯科普 + 有声成长小故事 · 答对百科问答赚晶石！
+          16 位光之档案 · 必杀技特效 + 完整有声故事 + 问答赢晶石！
         </span>
       </div>
 
-      {/* Horizontal Swipeable Roster Strip on Mobile -> 8-col Grid on Desktop */}
-      <div className="no-scrollbar flex snap-x gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-8 lg:overflow-visible">
+      {/* Horizontal Swipeable Roster Strip on Mobile -> Wrap Grid on Desktop */}
+      <div className="no-scrollbar flex snap-x gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-9 lg:overflow-visible">
         {list.map((item) => {
           const isSelected = item.id === entry.id;
           return (
@@ -165,24 +210,26 @@ export default function UltramanEncyclopediaPage() {
               whileTap={{ scale: 0.94 }}
               onClick={() => handleSelectEntry(item)}
               data-testid={`ultra-card-${item.id}`}
-              className={`flex min-w-[92px] shrink-0 snap-start flex-col items-center rounded-2xl border-2 p-2 text-center transition-all lg:min-w-0 lg:p-2.5 ${
+              className={`flex min-w-[88px] shrink-0 snap-start flex-col items-center rounded-2xl border-2 p-2 text-center transition-all lg:min-w-0 ${
                 isSelected
                   ? 'border-amber-300 bg-slate-800/95 shadow-[0_0_24px_rgba(250,204,21,0.45)]'
                   : 'border-slate-700/70 bg-slate-900/70 hover:border-sky-400/60'
               }`}
             >
-              <UltraCharacterImage characterId={item.id} size={64} />
-              <div className="mt-1 line-clamp-1 text-xs font-black text-white">{item.name}</div>
+              <UltraCharacterImage characterId={item.id} size={62} />
+              <div className="mt-1 line-clamp-1 text-xs font-black text-white">
+                {item.name.replace(/.*·\s*/, '')}
+              </div>
               <div className="text-[10px] font-bold text-sky-300">{item.era}</div>
             </motion.button>
           );
         })}
       </div>
 
-      {/* Main Encyclopedia Detail Stage (iPad Landscape Split) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Hero/Kaiju Visual Showcase + Core Stats */}
-        <section className="cosmic-card flex flex-col items-center rounded-[2rem] p-6 lg:col-span-5">
+      {/* Main Encyclopedia Detail Stage */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+        {/* Left: Showcase + Signature Move Interactive Button + Core Stats */}
+        <section className="cosmic-card flex flex-col items-center rounded-[2rem] p-5 sm:p-6 lg:col-span-5">
           <div className="flex w-full items-center justify-between">
             <span className="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-black text-sky-200">
               {entry.era}
@@ -190,31 +237,48 @@ export default function UltramanEncyclopediaPage() {
             <span className="text-xs font-bold text-slate-400">{entry.englishName}</span>
           </div>
 
-          <div className="my-3 flex justify-center">
+          <button
+            type="button"
+            onClick={triggerSignatureMove}
+            aria-label="点我释放必杀技"
+            className="my-2 flex justify-center transition-transform active:scale-95"
+          >
             <UltraCharacterImage
               characterId={entry.id}
               pose={heroPose}
               monsterMood={heroPose === 'beam' ? 'captured' : 'playful'}
-              size={220}
+              size={205}
             />
-          </div>
+          </button>
 
-          <h1 className="text-3xl font-black text-white">{entry.name}</h1>
+          <h1 className="text-2xl font-black text-white sm:text-3xl">{entry.name}</h1>
           <div className="mt-1 text-sm font-bold text-amber-300">{entry.alias}</div>
 
-          <blockquote className="mt-3 w-full rounded-2xl bg-slate-900/85 px-4 py-2.5 text-center text-sm font-black text-sky-100">
+          <blockquote className="mt-2.5 w-full rounded-2xl bg-slate-900/85 px-4 py-2 text-center text-sm font-black text-sky-100">
             “{entry.catchphrase}”
           </blockquote>
 
-          <button
-            type="button"
-            onClick={speakFullBio}
-            data-testid="ultra-speak-bio"
-            className="kid-btn mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-sky-400 py-3 text-base font-black text-slate-950 shadow-lg"
-          >
-            <Volume2 className="h-5 w-5" />
-            听语音科普档案
-          </button>
+          {/* Two Juicy Action Buttons: Signature Beam + Voice Bio */}
+          <div className="mt-3.5 grid w-full grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={triggerSignatureMove}
+              data-testid="ultra-fire-beam"
+              className="kid-btn inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-400 to-yellow-300 px-3 py-3 text-sm font-black text-slate-950 shadow-lg sm:text-base"
+            >
+              <Zap className="h-5 w-5" />
+              发射必杀技！
+            </button>
+            <button
+              type="button"
+              onClick={speakFullBio}
+              data-testid="ultra-speak-bio"
+              className="kid-btn inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-400 px-3 py-3 text-sm font-black text-slate-950 shadow-lg sm:text-base"
+            >
+              <Volume2 className="h-5 w-5" />
+              听语音科普
+            </button>
+          </div>
 
           {/* 5yo Visual Stat Cards */}
           <div className="mt-4 grid w-full grid-cols-2 gap-2.5 text-left text-xs">
@@ -258,13 +322,13 @@ export default function UltramanEncyclopediaPage() {
           </div>
         </section>
 
-        {/* Right: Fun Science Facts + Growth Story + Mini Quiz */}
-        <section className="flex flex-col gap-5 lg:col-span-7">
+        {/* Right: Fun Facts + Full Sequential Story + Mini Quiz */}
+        <section className="flex flex-col gap-4 sm:gap-5 lg:col-span-7">
           {/* Fun Facts */}
-          <div className="eye-care-paper rounded-[2rem] p-6">
-            <div className="mb-3 flex items-center gap-2 text-lg font-black text-slate-900">
+          <div className="eye-care-paper rounded-[2rem] p-5 sm:p-6">
+            <div className="mb-3 flex items-center gap-2 text-base font-black text-slate-900 sm:text-lg">
               <Sparkles className="h-5 w-5 text-amber-500" />
-              趣味科普小秘密（点一句就能听朗读！）
+              趣味科普小秘密（点哪条读哪条！）
             </div>
             <div className="flex flex-col gap-2.5">
               {entry.funFacts.map((fact, idx) => (
@@ -275,7 +339,7 @@ export default function UltramanEncyclopediaPage() {
                     sfx.playTap();
                     void ttsClient.speakGuide(fact);
                   }}
-                  className="flex items-start gap-2.5 rounded-2xl border-2 border-amber-200 bg-white p-3.5 text-left text-base font-bold leading-relaxed text-slate-800 transition-colors hover:border-sky-400 hover:bg-sky-50"
+                  className="flex items-start gap-2.5 rounded-2xl border-2 border-amber-200 bg-white p-3.5 text-left text-sm font-bold leading-relaxed text-slate-800 transition-all hover:border-sky-400 hover:bg-sky-50 active:scale-[0.99] sm:text-base"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-sm font-black text-slate-950">
                     {idx + 1}
@@ -286,18 +350,18 @@ export default function UltramanEncyclopediaPage() {
             </div>
           </div>
 
-          {/* Dedicated Growth Story */}
-          <div className="eye-care-paper rounded-[2rem] p-6">
+          {/* Dedicated Growth Story (Sequential Paragraph Reader!) */}
+          <div className="eye-care-paper rounded-[2rem] p-5 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-lg font-black text-slate-900">
+              <div className="flex items-center gap-2 text-base font-black text-slate-900 sm:text-lg">
                 <BookOpen className="h-5 w-5 text-rose-500" />
-                光之成长小故事：《{entry.storyTitle}》
+                《{entry.storyTitle}》
               </div>
               <button
                 type="button"
-                onClick={speakStory}
+                onClick={speakFullStory}
                 data-testid="ultra-speak-story"
-                className="kid-btn inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-4 py-2 text-sm font-black text-white shadow"
+                className="kid-btn inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-4 py-2 text-xs font-black text-white shadow sm:text-sm"
               >
                 <Volume2 className="h-4 w-4" />
                 听完整故事
@@ -314,10 +378,10 @@ export default function UltramanEncyclopediaPage() {
                     sfx.playTap();
                     void ttsClient.speakGuide(para);
                   }}
-                  className={`w-full rounded-2xl p-3.5 text-left text-base font-medium leading-relaxed transition-colors ${
+                  className={`w-full rounded-2xl p-3.5 text-left text-sm font-medium leading-relaxed transition-all sm:text-base ${
                     activeStoryPara === idx
-                      ? 'border-2 border-rose-400 bg-rose-50 text-slate-900'
-                      : 'bg-amber-50/70 text-slate-800 hover:bg-amber-100/70'
+                      ? 'border-2 border-rose-400 bg-rose-50 text-slate-900 shadow-sm'
+                      : 'bg-amber-50/75 text-slate-800 hover:bg-amber-100/75'
                   }`}
                 >
                   {para}
@@ -327,9 +391,9 @@ export default function UltramanEncyclopediaPage() {
           </div>
 
           {/* Interactive Trivia Quiz */}
-          <div className="cosmic-card rounded-[2rem] p-6">
+          <div className="cosmic-card rounded-[2rem] p-5 sm:p-6">
             <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-lg font-black text-amber-300">
+              <div className="flex items-center gap-2 text-base font-black text-amber-300 sm:text-lg">
                 <HelpCircle className="h-5 w-5" />
                 奥特百科考考你！
               </div>
@@ -341,16 +405,16 @@ export default function UltramanEncyclopediaPage() {
               )}
             </div>
 
-            <p className="text-lg font-bold text-white">{entry.quiz.question}</p>
+            <p className="text-base font-bold text-white sm:text-lg">{entry.quiz.question}</p>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
               {entry.quiz.options.map((opt, idx) => (
                 <button
                   key={opt}
                   type="button"
                   onClick={() => void handleAnswerQuiz(idx)}
                   data-testid={`ultra-quiz-opt-${idx}`}
-                  className="kid-btn rounded-2xl border-2 border-sky-400/40 bg-slate-900/90 px-4 py-3 text-base font-black text-white hover:border-amber-300 hover:bg-slate-800"
+                  className="kid-btn rounded-2xl border-2 border-sky-400/40 bg-slate-900/90 px-4 py-3 text-sm font-black text-white hover:border-amber-300 hover:bg-slate-800 sm:text-base"
                 >
                   {opt}
                 </button>

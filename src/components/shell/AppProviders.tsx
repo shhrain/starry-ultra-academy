@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { StarryBackground } from '@/components/shell/StarryBackground';
 import { ColorTimerRestModal } from '@/components/shell/ColorTimerGuard';
 import { AudioUnlockOverlay } from '@/components/shell/AudioUnlockOverlay';
+import { SpeakingIndicator } from '@/components/shell/SpeakingIndicator';
 import { sfx } from '@/lib/audio/sfx';
 import { ttsClient } from '@/lib/audio/ttsClient';
 
@@ -15,17 +16,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     void hydrate();
   }, [hydrate]);
 
-  // Global first-gesture unlock safety net for iOS Safari / Android Chrome
+  // Unlock on real click gestures (not passive scroll touchstart) so iOS/mobile audio always sticks
   useEffect(() => {
-    const unlockOnce = () => {
+    const unlockOnClick = () => {
       sfx.unlock();
       ttsClient.unlockFromUserGesture();
     };
-    window.addEventListener('pointerdown', unlockOnce, { once: true, capture: true });
-    window.addEventListener('touchstart', unlockOnce, { once: true, capture: true });
+    window.addEventListener('click', unlockOnClick, { capture: true });
     return () => {
-      window.removeEventListener('pointerdown', unlockOnce, true);
-      window.removeEventListener('touchstart', unlockOnce, true);
+      window.removeEventListener('click', unlockOnClick, true);
     };
   }, []);
 
@@ -49,6 +48,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <StarryBackground />
       <AudioUnlockOverlay />
       <ColorTimerRestModal />
+      <SpeakingIndicator />
       <div className="safe-pad relative z-10 min-h-dvh">{children}</div>
     </>
   );
