@@ -34,10 +34,11 @@ export function TopBar({ backHref, backLabel = '返回', title }: TopBarProps) {
             <Link
               href={backHref}
               onClick={() => sfx.playTap()}
-              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-slate-800/90 px-3 text-sm font-black text-sky-100 hover:bg-slate-700 sm:h-11 sm:rounded-2xl sm:px-4 sm:text-base"
+              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-slate-800/90 px-2.5 text-xs font-black text-sky-100 hover:bg-slate-700 sm:h-11 sm:rounded-2xl sm:px-4 sm:text-base"
             >
               <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span className="max-w-[84px] truncate sm:max-w-none">{backLabel}</span>
+              <span className="sm:hidden">返回</span>
+              <span className="hidden sm:inline">{backLabel}</span>
             </Link>
           ) : (
             <Link href="/" className="flex min-w-0 items-center gap-2">

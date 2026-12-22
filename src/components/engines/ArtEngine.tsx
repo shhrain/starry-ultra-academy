@@ -602,7 +602,7 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
         {/* Colors */}
         <div>
           <div className="mb-2 text-xs font-bold text-sky-300">调色盘 & 笔触大小</div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-8 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
             {BRUSH_COLORS.map((hex) => (
               <button
                 key={hex}
@@ -612,7 +612,7 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
                   setBrushColor(hex);
                   if (brushMode === 'eraser') setBrushMode('glow');
                 }}
-                className={`h-9 w-9 rounded-full border-3 ${
+                className={`aspect-square w-full rounded-full border-3 sm:h-9 sm:w-9 ${
                   brushColor === hex && !activeSticker ? 'scale-110 border-amber-300' : 'border-white/30'
                 }`}
                 style={{ backgroundColor: hex }}

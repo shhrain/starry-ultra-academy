@@ -18,7 +18,7 @@ export function ColorTimerBadge() {
   return (
     <div
       title="胸口护眼光之计时器"
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
         isResting
           ? 'border-red-400 bg-red-950/80 text-red-200'
           : isWarning
