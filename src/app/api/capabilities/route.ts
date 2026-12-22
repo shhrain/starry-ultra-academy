@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import fs from 'node:fs';
-import path from 'node:path';
+import bundledHanziStrokes from '@/data/hanziStrokes.json';
 
 export const runtime = 'nodejs';
 
@@ -24,8 +23,9 @@ export async function GET() {
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   );
 
-  const sampleHanziPath = path.join(process.cwd(), 'node_modules', 'hanzi-writer-data', '日.json');
-  const localHanziDataReady = fs.existsSync(sampleHanziPath);
+  const localHanziDataReady = Boolean(
+    (bundledHanziStrokes as Record<string, unknown>)['日'],
+  );
 
   return NextResponse.json({
     ok: true,
