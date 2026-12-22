@@ -897,14 +897,15 @@ export default function ParentPortalPage() {
               <div className="flex flex-col gap-2.5">
                 {(
                   [
-                    { role: 'hero', label: '🦸 奥特曼英雄' },
-                    { role: 'guide', label: '✨ 星宝与绘本朗读' },
-                    { role: 'english', label: '🔤 英语自然拼读' },
+                    { role: 'hero', label: `🦸 奥特曼英雄 (${ROLE_VOICE_PRESETS.hero.length}种)` },
+                    { role: 'guide', label: `✨ 星宝与绘本朗读 (${ROLE_VOICE_PRESETS.guide.length}种)` },
+                    { role: 'english', label: `🔤 英语自然拼读 (${ROLE_VOICE_PRESETS.english.length}种)` },
                   ] as const
                 ).map(({ role, label }) => {
                   const presets = ROLE_VOICE_PRESETS[role];
                   const selectedId = roleVoices[role];
                   const activePreset = presets.find((p) => p.id === selectedId) ?? presets[0];
+                  const groups = Array.from(new Set(presets.map((p) => p.group)));
                   return (
                     <div key={role} className="rounded-xl bg-slate-950/70 p-2.5">
                       <div className="mb-1 flex items-center justify-between gap-2">
@@ -941,10 +942,16 @@ export default function ParentPortalPage() {
                         data-testid={`voice-select-${role}`}
                         className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-100"
                       >
-                        {presets.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
+                        {groups.map((grp) => (
+                          <optgroup key={grp} label={grp}>
+                            {presets
+                              .filter((p) => p.group === grp)
+                              .map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name}
+                                </option>
+                              ))}
+                          </optgroup>
                         ))}
                       </select>
                       <div className="mt-1 text-[11px] text-slate-400">{activePreset.tagline}</div>

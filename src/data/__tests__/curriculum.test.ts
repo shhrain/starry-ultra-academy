@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ALL_CHAPTERS } from '@/data/curriculum';
+import { ART_CHAPTERS, GUIDED_DRAWING_TEMPLATES } from '@/data/curriculum/art';
 import { CHINESE_CHAPTERS } from '@/data/curriculum/chinese';
+import hanziStrokes from '@/data/hanziStrokes.json';
 import { KNOWLEDGE_MAP } from '@/data/knowledgeGraph';
 import { SUBJECTS } from '@/data/subjects';
 import { ULTRAMAN_ENCYCLOPEDIA } from '@/data/ultramanEncyclopedia';
@@ -50,12 +52,28 @@ describe('curriculum data & local hanzi stroke integrity', () => {
     }
   });
 
-  it('has local hanzi-writer-data JSON files for every Chinese character in the curriculum', () => {
+  it('has local hanzi-writer-data JSON files and bundled strokes for every Chinese character in the curriculum', () => {
     const dataDir = path.join(process.cwd(), 'node_modules', 'hanzi-writer-data');
+    const bundled = hanziStrokes as Record<string, unknown>;
     for (const chapter of CHINESE_CHAPTERS) {
       for (const item of chapter.items) {
         const filePath = path.join(dataDir, `${item.char}.json`);
         expect(fs.existsSync(filePath), `Missing local stroke data for ${item.char}`).toBe(true);
+        expect(bundled[item.char], `Missing bundled hanziStrokes.json entry for ${item.char}`).toBeDefined();
+      }
+    }
+  });
+
+  it('has zero placeholder chapters and valid guided drawing template references', () => {
+    const placeholders = ALL_CHAPTERS.filter((c) => c.isPlaceholder);
+    expect(placeholders).toHaveLength(0);
+
+    const templateIds = new Set(GUIDED_DRAWING_TEMPLATES.map((t) => t.id));
+    for (const ch of ART_CHAPTERS) {
+      if (ch.guidedTemplateIds) {
+        for (const id of ch.guidedTemplateIds) {
+          expect(templateIds.has(id), `Missing guided template ${id}`).toBe(true);
+        }
       }
     }
   });

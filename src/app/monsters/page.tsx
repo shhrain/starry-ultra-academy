@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import confetti from 'canvas-confetti';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap, CheckCircle2, Volume2, Sparkles, X } from 'lucide-react';
 import { TopBar } from '@/components/shell/TopBar';
@@ -89,6 +90,11 @@ export default function MonsterArenaPage() {
       }
 
       if (updated.status === 'captured') {
+        try {
+          void confetti({ particleCount: 90, spread: 78, origin: { y: 0.6 } });
+        } catch {
+          // Ignore headless canvas
+        }
         setBattleFeedback(`太棒啦！${updated.monsterName}已被彻底收服进怪兽图鉴！获得 +15 晶石！`);
         void ttsClient.speakHero(`光线命中！你成功收服了${updated.monsterName}！`);
       } else {

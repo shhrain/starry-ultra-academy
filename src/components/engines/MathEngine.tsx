@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Volume2, Lightbulb, Sparkles } from 'lucide-react';
 import type { MathChapter } from '@/types/curriculum';
@@ -34,6 +35,8 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
   const [movedToLumi, setMovedToLumi] = useState(0);
   const [wrongShakeOpt, setWrongShakeOpt] = useState<number | null>(null);
   const [idleNudge, setIdleNudge] = useState(false);
+  const [comboStreak, setComboStreak] = useState(0);
+  const [replaySeed] = useState(() => Math.floor(Math.random() * 10000));
   const [attemptsOnCurrent, setAttemptsOnCurrent] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [heroPose, setHeroPose] = useState<HeroPose>('idle');
@@ -48,6 +51,20 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
   });
 
   const question = chapter.questions[index];
+
+  // Freshly shuffle answer button order per session so replaying chapters never relies on slot memory
+  const displayOptions = useMemo(() => {
+    if (!question) return [];
+    const arr = [...question.options];
+    // Deterministic Fisher-Yates shuffle seeded by replaySeed + index (keeps SSR/hydration clean)
+    let seed = replaySeed + index * 31;
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const j = seed % (i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }, [question, index, replaySeed]);
 
   useEffect(() => {
     if (!question) return;
@@ -133,14 +150,32 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
       statsRef.current.correct += 1;
       if (isIndependent) statsRef.current.independent += 1;
 
+      const nextCombo = isIndependent ? comboStreak + 1 : 0;
+      setComboStreak(nextCombo);
+      if (nextCombo >= 3) {
+        try {
+          void confetti({ particleCount: 55, spread: 68, origin: { y: 0.65 } });
+        } catch {
+          // Ignore headless canvas
+        }
+      }
+
       setHeroPose('beam');
       setMonsterMood('dizzy');
       setFeedbackBanner(
-        isIndependent ? '太厉害啦！赛罗集束射线一击命中巴尔坦星人！' : '动脑筋想通啦！赛罗为你点赞！',
+        nextCombo >= 3
+          ? `🔥 太燃啦！连续 ${nextCombo} 题一击必中！赛罗能量爆表！`
+          : isIndependent
+            ? '太厉害啦！赛罗集束射线一击命中巴尔坦星人！'
+            : '动脑筋想通啦！赛罗为你点赞！',
       );
       sfx.playBeamShot();
       void ttsClient.speakHero(
-        isIndependent ? '太棒啦！赛罗集束射线发射，巴尔坦星人被打跑咯！' : '想通啦！你还真有光之力量！',
+        nextCombo >= 3
+          ? `太燃啦！你已经连续答对 ${nextCombo} 题，光之能量满格！`
+          : isIndependent
+            ? '太棒啦！赛罗集束射线发射，巴尔坦星人被打跑咯！'
+            : '想通啦！你还真有光之力量！',
       );
 
       await recordQuestionOutcome({
@@ -167,6 +202,7 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
     }
 
     // Wrong answer — gentle shake + scaffolding first!
+    setComboStreak(0);
     setIdleNudge(false);
     setWrongShakeOpt(chosen);
     window.setTimeout(() => setWrongShakeOpt(null), 480);
@@ -230,9 +266,16 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
             />
           ))}
         </div>
-        <span className="rounded-full bg-slate-900/80 px-4 py-1 text-sm font-bold text-sky-200">
-          第 {index + 1} / {chapter.questions.length} 关
-        </span>
+        <div className="flex items-center gap-2">
+          {comboStreak >= 2 && (
+            <span className="animate-bounce rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-xs font-black text-slate-950 shadow-md sm:text-sm">
+              🔥 {comboStreak} 连击
+            </span>
+          )}
+          <span className="rounded-full bg-slate-900/80 px-4 py-1 text-sm font-bold text-sky-200">
+            第 {index + 1} / {chapter.questions.length} 关
+          </span>
+        </div>
       </div>
 
       {/* Main Split Stage: Compact Battle Strip on Mobile, 12-Col Landscape on Tablet/Desktop */}
@@ -502,7 +545,7 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
 
           {/* Chunky Answer Buttons */}
           <div className="mt-4 grid grid-cols-3 gap-2.5 sm:mt-6 sm:gap-4">
-            {question.options.map((opt) => (
+            {displayOptions.map((opt) => (
               <motion.button
                 key={opt}
                 type="button"

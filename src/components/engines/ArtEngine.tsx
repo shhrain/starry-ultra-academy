@@ -87,6 +87,24 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Guided mode state
+  const availableTemplates = React.useMemo(() => {
+    if (chapter.guidedTemplateIds && chapter.guidedTemplateIds.length > 0) {
+      const filtered = GUIDED_DRAWING_TEMPLATES.filter((t) =>
+        chapter.guidedTemplateIds!.includes(t.id),
+      );
+      if (filtered.length > 0) return filtered;
+    }
+    return GUIDED_DRAWING_TEMPLATES;
+  }, [chapter.guidedTemplateIds]);
+
+  const defaultSongIdx = React.useMemo(() => {
+    if (chapter.id === 'art-s2-c1') {
+      const idx = PIANO_SONGS.findIndex((s) => s.id === 'ode-to-joy');
+      return idx >= 0 ? idx : PIANO_SONGS.length - 1;
+    }
+    return 0;
+  }, [chapter.id]);
+
   const [templateIdx, setTemplateIdx] = useState(0);
   const [guideStepIdx, setGuideStepIdx] = useState(0);
 
@@ -95,11 +113,11 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
   const [discoveredMixes, setDiscoveredMixes] = useState<string[]>([]);
 
   // Piano state
-  const [songIdx, setSongIdx] = useState(0);
+  const [songIdx, setSongIdx] = useState(defaultSongIdx);
   const [noteStep, setNoteStep] = useState(0);
   const [freePiano, setFreePiano] = useState(false);
 
-  const activeTemplate = GUIDED_DRAWING_TEMPLATES[templateIdx] ?? GUIDED_DRAWING_TEMPLATES[0];
+  const activeTemplate = availableTemplates[templateIdx] ?? availableTemplates[0];
   const activeSong = PIANO_SONGS[songIdx] ?? PIANO_SONGS[0];
 
   const initCanvasSurface = () => {
@@ -120,16 +138,26 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
   };
 
   useEffect(() => {
+    setTemplateIdx(0);
+    setGuideStepIdx(0);
+    setSongIdx(defaultSongIdx);
+    setNoteStep(0);
+    setFreePiano(false);
+
     if (chapter.mode === 'free') {
       initCanvasSurface();
       void ttsClient.speakGuide('拿起魔法彩虹笔或光之贴纸，画一幅属于你的星空故事画吧！');
     } else if (chapter.mode === 'guided') {
       initCanvasSurface();
-      void ttsClient.speakGuide(activeTemplate.voiceIntro);
+      const firstTpl = availableTemplates[0];
+      if (firstTpl) {
+        void ttsClient.speakGuide(firstTpl.voiceIntro);
+      }
     } else if (chapter.mode === 'color-mix') {
       void ttsClient.speakGuide('欢迎来到三原色魔法实验室！点两瓶不同颜色的魔法药水倒进瓶子里试试！');
     } else if (chapter.mode === 'piano') {
-      void ttsClient.speakGuide('跟着发亮的彩虹琴键，一起弹奏一闪一闪小星星吧！');
+      const initSong = PIANO_SONGS[defaultSongIdx] ?? PIANO_SONGS[0];
+      void ttsClient.speakGuide(`跟着发亮的彩虹琴键，一起弹奏《${initSong.title}》吧！`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter.id, chapter.mode]);
@@ -410,6 +438,16 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
       if (!freePiano && targetNote && targetNote.noteIndex === idx) {
         if (noteStep + 1 >= activeSong.notes.length) {
           sfx.playVictoryFanfare();
+          try {
+            void confetti({
+              particleCount: 55,
+              spread: 75,
+              origin: { y: 0.6 },
+              colors: ['#FACC15', '#38BDF8', '#34D399', '#F472B6'],
+            });
+          } catch {
+            // Ignore
+          }
           void ttsClient.speakHero(`太棒啦！你完整弹奏了《${activeSong.title}》！小小星光音乐家！`);
           setNoteStep(0);
           onFinish({
@@ -529,7 +567,7 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
           <div className="rounded-2xl bg-slate-900/80 p-3">
             <div className="mb-2 text-xs font-bold text-amber-300">选择简笔画主题</div>
             <div className="flex flex-wrap gap-2">
-              {GUIDED_DRAWING_TEMPLATES.map((tpl, idx) => (
+              {availableTemplates.map((tpl, idx) => (
                 <button
                   key={tpl.id}
                   type="button"

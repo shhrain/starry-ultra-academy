@@ -98,6 +98,52 @@ export const GUIDED_DRAWING_TEMPLATES: GuidedDrawingTemplate[] = [
       },
     ],
   },
+  {
+    id: 'guide-slugger',
+    title: '赛罗光之双头镖',
+    emoji: '⚔️',
+    voiceIntro: '一起来画赛罗奥特曼最帅的双头镖！两道弯弯的月牙弧线交叉闪耀！',
+    steps: [
+      {
+        instruction: '第 1 步：画出左边弯弯的锋利赛罗头镖！',
+        svgPath: 'M 110 340 Q 170 110 310 95 Q 210 190 165 360 Z',
+        strokeColor: '#38BDF8',
+      },
+      {
+        instruction: '第 2 步：画出右边交叉呼应的另一把双头镖！',
+        svgPath: 'M 410 340 Q 350 110 210 95 Q 310 190 355 360 Z',
+        strokeColor: '#34D399',
+      },
+      {
+        instruction: '第 3 步：在中间加上闪耀的光之能量菱形核心！',
+        svgPath: 'M 260 175 L 300 235 L 260 295 L 220 235 Z',
+        strokeColor: '#FACC15',
+      },
+    ],
+  },
+  {
+    id: 'guide-baltan',
+    title: '宇宙忍者巴尔坦',
+    emoji: '🦞',
+    voiceIntro: '画一只笑嘻嘻的巴尔坦星人！先画它像蝉一样的大圆眼睛和一对超级大钳子！',
+    steps: [
+      {
+        instruction: '第 1 步：画出巴尔坦星人尖尖的忍者头盔！',
+        svgPath: 'M 260 65 L 340 165 L 315 265 L 205 265 L 180 165 Z',
+        strokeColor: '#06B6D4',
+      },
+      {
+        instruction: '第 2 步：画出两只亮黄色的椭圆形大眼睛！',
+        svgPath: 'M 205 170 Q 230 140 252 180 Q 225 215 205 170 Z M 315 170 Q 290 140 268 180 Q 295 215 315 170 Z',
+        strokeColor: '#FACC15',
+      },
+      {
+        instruction: '第 3 步：在左右两边画出威风的剪刀大钳子！',
+        svgPath: 'M 155 245 Q 70 280 95 380 Q 145 350 130 315 Q 165 335 175 275 Z M 365 245 Q 450 280 425 380 Q 375 350 390 315 Q 355 335 345 275 Z',
+        strokeColor: '#38BDF8',
+      },
+    ],
+  },
 ];
 
 export const PIANO_KEYS = [
@@ -167,6 +213,28 @@ export const PIANO_SONGS: PianoSong[] = [
       { noteIndex: 0, lyric: '耶' },
     ],
   },
+  {
+    id: 'ode-to-joy',
+    title: '欢乐颂 · 星际凯旋',
+    emoji: '🎶',
+    notes: [
+      { noteIndex: 2, lyric: '欢' },
+      { noteIndex: 2, lyric: '乐' },
+      { noteIndex: 3, lyric: '星' },
+      { noteIndex: 4, lyric: '海' },
+      { noteIndex: 4, lyric: '光' },
+      { noteIndex: 3, lyric: '之' },
+      { noteIndex: 2, lyric: '英' },
+      { noteIndex: 1, lyric: '雄' },
+      { noteIndex: 0, lyric: '一' },
+      { noteIndex: 0, lyric: '起' },
+      { noteIndex: 1, lyric: '勇' },
+      { noteIndex: 2, lyric: '敢' },
+      { noteIndex: 2, lyric: '前' },
+      { noteIndex: 1, lyric: '进' },
+      { noteIndex: 1, lyric: '吧' },
+    ],
+  },
 ];
 
 export const ART_CHAPTERS: ArtChapter[] = [
@@ -224,18 +292,30 @@ export const ART_CHAPTERS: ArtChapter[] = [
     mode: 'piano',
   },
   {
+    id: 'art-s1-c5',
+    subject: 'art',
+    stageId: 'stage-1-middle',
+    order: 5,
+    title: '奥特曼与怪兽简笔画进阶',
+    subtitle: '亲手画出哥莫拉、赛罗双头镖和宇宙忍者巴尔坦！',
+    emoji: '🦖',
+    estimatedMinutes: 7,
+    knowledgePointIds: ['art.guided_shapes'],
+    source: 'builtin',
+    mode: 'guided',
+    guidedTemplateIds: ['guide-gomora', 'guide-slugger', 'guide-baltan'],
+  },
+  {
     id: 'art-s2-c1',
     subject: 'art',
     stageId: 'stage-2-prep',
-    order: 5,
-    title: '【幼小衔接】对称魔法画板',
-    subtitle: '预留进阶工坊：左右对称光之盾牌构图创作',
-    emoji: '🦋',
+    order: 6,
+    title: '【幼小衔接】光之音乐家 · 凯旋演奏',
+    subtitle: '挑战《欢乐颂》和《奥特光之进行曲》，锻炼节奏感与专注力！',
+    emoji: '🎼',
     estimatedMinutes: 7,
     knowledgePointIds: ['art.prep.symmetry'],
     source: 'builtin',
-    isPlaceholder: true,
-    comingSoonNote: '大班空间美学拓展工坊，配合对称图形认知。',
-    mode: 'free',
+    mode: 'piano',
   },
 ];
