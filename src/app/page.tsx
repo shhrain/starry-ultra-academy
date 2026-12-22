@@ -69,23 +69,27 @@ export default function GalaxyHomePage() {
       <TopBar />
 
       {/* Hero Command Deck & Today's Recommended Mission */}
-      <section className="cosmic-card mb-6 grid grid-cols-1 items-center gap-5 rounded-[2rem] p-5 md:grid-cols-12">
+      <section className="cosmic-card mb-4 grid grid-cols-1 items-center gap-3 rounded-3xl p-4 sm:mb-6 sm:gap-5 sm:rounded-[2rem] sm:p-5 md:grid-cols-12">
         <div className="flex items-center justify-center gap-2 md:col-span-4">
-          <UltraCharacterImage
-            characterId="tiga"
-            pose="idle"
-            customAvatar={profile.customHeroAvatar}
-            size={148}
-            showNameTag
-          />
-          <StarCompanionSvg mood="happy" size={72} />
+          <div className="scale-90 sm:scale-100">
+            <UltraCharacterImage
+              characterId="tiga"
+              pose="idle"
+              customAvatar={profile.customHeroAvatar}
+              size={128}
+              showNameTag
+            />
+          </div>
+          <div className="scale-90 sm:scale-100">
+            <StarCompanionSvg mood="happy" size={64} />
+          </div>
         </div>
 
-        <div className="flex flex-col gap-3 text-center md:col-span-8 md:text-left">
+        <div className="flex flex-col gap-2.5 text-center md:col-span-8 md:text-left">
           <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3.5 py-1 text-xs font-black text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-black text-amber-200 sm:text-xs">
               <Sparkles className="h-3.5 w-3.5" />
-              每日 15 分钟 · 兴趣启蒙微计划
+              每日 15 分钟微计划
             </span>
             <button
               type="button"
@@ -93,33 +97,37 @@ export default function GalaxyHomePage() {
               className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-3 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/35"
             >
               <Volume2 className="h-3.5 w-3.5" />
-              听光之队长说
+              听迪迦说
             </button>
           </div>
 
-          <h1 className="text-2xl font-black text-white sm:text-3xl">
+          <h1 className="text-xl font-black text-white sm:text-3xl">
             出发吧，{profile.nickname}！守护五颗光之星球！
           </h1>
-          <p className="text-base text-sky-100/90">{daily.reason}</p>
+          <p className="text-sm text-sky-100/90 sm:text-base">{daily.reason}</p>
 
-          <div className="mt-1 flex flex-wrap justify-center gap-3 md:justify-start">
+          <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center md:justify-start">
             {daily.coreChapter && (
               <Link
                 href={`/learn/${daily.coreChapter.subject}/${daily.coreChapter.id}`}
                 onClick={() => sfx.playStarCollect()}
-                className="kid-btn inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-sky-400 px-6 py-3 text-lg font-black text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)]"
+                className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-sky-400 px-5 py-3 text-base font-black text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] sm:w-auto sm:px-6 sm:text-lg"
               >
-                <Rocket className="h-5 w-5" />
-                今日主线：{daily.coreChapter.emoji} {daily.coreChapter.title}
+                <Rocket className="h-5 w-5 shrink-0" />
+                <span className="truncate">
+                  今日主线：{daily.coreChapter.emoji} {daily.coreChapter.title}
+                </span>
               </Link>
             )}
             {daily.funChapter && (
               <Link
                 href={`/learn/${daily.funChapter.subject}/${daily.funChapter.id}`}
                 onClick={() => sfx.playTap()}
-                className="kid-btn inline-flex items-center gap-2 rounded-2xl border-2 border-emerald-400/45 bg-emerald-500/20 px-5 py-3 text-base font-black text-emerald-100 hover:bg-emerald-500/35"
+                className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-400/45 bg-emerald-500/20 px-4 py-2.5 text-sm font-black text-emerald-100 hover:bg-emerald-500/35 sm:w-auto sm:px-5 sm:py-3 sm:text-base"
               >
-                趣味拓展：{daily.funChapter.emoji} {daily.funChapter.title}
+                <span className="truncate">
+                  趣味拓展：{daily.funChapter.emoji} {daily.funChapter.title}
+                </span>
               </Link>
             )}
           </div>
@@ -127,24 +135,24 @@ export default function GalaxyHomePage() {
       </section>
 
       {/* Five Subject Planets Galaxy Grid */}
-      <section aria-label="五大学科星球" className="mb-6">
-        <div className="mb-3 flex items-center justify-between px-1">
-          <h2 className="text-xl font-black text-sky-100">🌌 选择一颗光之星球开始探险</h2>
-          <span className="text-xs font-bold text-sky-300/80">
-            分阶段 · 分章节 · 随时可重新学
+      <section aria-label="五大学科星球" className="mb-5 sm:mb-6">
+        <div className="mb-2.5 flex items-center justify-between px-1 sm:mb-3">
+          <h2 className="text-lg font-black text-sky-100 sm:text-xl">🌌 选择一颗光之星球</h2>
+          <span className="text-[11px] font-bold text-sky-300/80 sm:text-xs">
+            分阶段 · 可随时重学
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
           {SUBJECTS.map((subj, idx) => {
             const stat = subjectStarStats[subj.id] ?? { earned: 0, max: 12, completed: 0 };
             return (
               <motion.div
                 key={subj.id}
-                initial={{ opacity: 0, y: 18 }}
+                initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.06 }}
-                whileHover={{ y: -6 }}
+                transition={{ delay: idx * 0.05 }}
+                whileHover={{ y: -5 }}
                 whileTap={{ scale: 0.97 }}
               >
                 <Link
@@ -154,37 +162,39 @@ export default function GalaxyHomePage() {
                     sfx.playStarCollect();
                     void ttsClient.speakHero(subj.voiceIntro);
                   }}
-                  className="cosmic-card group flex h-full flex-col items-center justify-between rounded-[2rem] p-5 text-center transition-all hover:border-amber-300/60"
+                  className="cosmic-card group flex h-full flex-col items-center justify-between rounded-3xl p-3.5 text-center transition-all hover:border-amber-300/60 sm:rounded-[2rem] sm:p-5"
                 >
                   {/* Glowing Planet Orb + Mentor Badge */}
                   <div className="relative mb-3 flex items-center justify-center">
                     <div
-                      className={`animate-float-slow flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br text-5xl shadow-2xl ${subj.gradient}`}
+                      className={`animate-float-slow flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br text-3xl shadow-2xl sm:h-24 sm:w-24 sm:text-5xl ${subj.gradient}`}
                       style={{
-                        boxShadow: `0 0 34px ${subj.glowColor}`,
+                        boxShadow: `0 0 28px ${subj.glowColor}`,
                         animationDelay: `${idx * 0.35}s`,
                       }}
                     >
                       {subj.emoji}
                     </div>
-                    <span className="absolute -bottom-2 rounded-full border border-sky-300/60 bg-slate-950/90 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow">
+                    <span className="absolute -bottom-2 whitespace-nowrap rounded-full border border-sky-300/60 bg-slate-950/90 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow sm:px-2.5 sm:text-[11px]">
                       ⚡ {subj.heroName}
                     </span>
                   </div>
 
                   <div>
-                    <div className="text-xs font-extrabold tracking-wider text-sky-300">
+                    <div className="text-[11px] font-extrabold tracking-wider text-sky-300 sm:text-xs">
                       {subj.planetName}
                     </div>
-                    <h3 className="mt-0.5 text-xl font-black text-white">{subj.name}</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                    <h3 className="mt-0.5 text-base font-black text-white sm:text-xl">
+                      {subj.name}
+                    </h3>
+                    <p className="mt-1 hidden text-xs leading-relaxed text-slate-300 sm:block">
                       {subj.subtitle}
                     </p>
                   </div>
 
                   {/* Star Progress Pill */}
-                  <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 px-3.5 py-1.5 text-xs font-black text-amber-300">
-                    <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
+                  <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-3 py-1 text-[11px] font-black text-amber-300 sm:mt-4 sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs">
+                    <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300 sm:h-4 sm:w-4" />
                     <span>
                       {stat.earned} / {stat.max} 星
                     </span>

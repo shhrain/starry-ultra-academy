@@ -221,11 +221,11 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
       <div className="grid grid-cols-1 overflow-hidden rounded-[2rem] border-4 border-amber-200/50 shadow-2xl lg:grid-cols-12">
         {/* Left: Illustrated Interactive Scene */}
         <div
-          className={`relative flex min-h-[300px] flex-col items-center justify-center bg-gradient-to-br p-8 lg:col-span-6 ${
+          className={`relative flex min-h-[215px] flex-col items-center justify-center bg-gradient-to-br p-5 sm:min-h-[300px] sm:p-8 lg:col-span-6 ${
             SCENE_BG[page.sceneTheme]
           }`}
         >
-          <div className="absolute left-4 top-4 rounded-full bg-black/35 px-3.5 py-1 text-xs font-bold text-white">
+          <div className="absolute left-3 top-3 rounded-full bg-black/35 px-3 py-1 text-xs font-bold text-white sm:left-4 sm:top-4">
             第 {page.pageNumber} / {chapter.pages.length} 页
           </div>
 
@@ -233,12 +233,12 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
             key={page.pageNumber}
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="animate-float-slow text-[110px] leading-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+            className="animate-float-slow text-7xl leading-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] sm:text-[110px]"
           >
             {page.illustrationEmoji}
           </motion.div>
 
-          <div className="mt-4 flex gap-4 text-4xl">
+          <div className="mt-3 flex gap-3 text-3xl sm:mt-4 sm:gap-4 sm:text-4xl">
             {page.secondaryEmojis.map((em, i) => (
               <span key={i} className="animate-pulse">
                 {em}
@@ -246,17 +246,20 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
             ))}
           </div>
 
-          {/* Clickable Interactive Easter Egg */}
+          {/* Clickable Interactive Easter Egg (clamped safely on mobile!) */}
           <motion.button
             type="button"
             whileTap={{ scale: 0.88 }}
             onClick={handleEasterEgg}
             data-testid="reading-easter-egg"
-            style={{ left: `${page.easterEgg.xPercent}%`, top: `${page.easterEgg.yPercent}%` }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-slate-950/75 px-3.5 py-2 text-sm font-black text-amber-200 shadow-[0_0_24px_rgba(250,204,21,0.7)]"
+            style={{
+              left: `${Math.min(72, Math.max(28, page.easterEgg.xPercent))}%`,
+              top: `${Math.min(74, Math.max(24, page.easterEgg.yPercent))}%`,
+            }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 inline-flex max-w-[80%] items-center gap-1 rounded-full border-2 border-amber-300 bg-slate-950/80 px-3 py-1.5 text-xs font-black text-amber-200 shadow-[0_0_24px_rgba(250,204,21,0.7)] sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm"
           >
-            <span className="text-xl">{page.easterEgg.emoji}</span>
-            <span>{page.easterEgg.label}</span>
+            <span className="text-base sm:text-xl">{page.easterEgg.emoji}</span>
+            <span className="truncate">{page.easterEgg.label}</span>
           </motion.button>
 
           <AnimatePresence>
@@ -274,27 +277,29 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
         </div>
 
         {/* Right: Eye-care Storybook Text Page */}
-        <div className="eye-care-paper flex flex-col justify-between p-7 lg:col-span-6">
+        <div className="eye-care-paper flex flex-col justify-between p-4 sm:p-7 lg:col-span-6">
           <div>
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <StarCompanionSvg size={44} mood="happy" />
-                <span className="text-sm font-black text-emerald-700">{chapter.title}</span>
+            <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <StarCompanionSvg size={36} mood="happy" />
+                <span className="truncate text-xs font-black text-emerald-700 sm:text-sm">
+                  {chapter.title}
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => void ttsClient.speakGuide(page.narration)}
-                className="kid-btn inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-4 py-2 text-sm font-black text-emerald-800"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-800 sm:px-4 sm:py-2 sm:text-sm"
               >
-                <Volume2 className="h-5 w-5" />
-                朗读本页
+                <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                朗读
               </button>
             </div>
 
             <button
               type="button"
               onClick={() => void ttsClient.speakGuide(page.narration)}
-              className="mt-4 w-full rounded-2xl bg-amber-50/80 p-5 text-left text-2xl font-bold leading-relaxed text-slate-800 transition-colors hover:bg-amber-100/70"
+              className="mt-2 w-full rounded-2xl bg-amber-50/80 p-4 text-left text-lg font-bold leading-relaxed text-slate-800 transition-colors hover:bg-amber-100/70 sm:mt-4 sm:p-5 sm:text-2xl"
             >
               {page.narration}
             </button>

@@ -203,49 +203,57 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
         </span>
       </div>
 
-      {/* Main Landscape Split Stage */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Main Split Stage: Compact Battle Strip on Mobile, 12-Col Landscape on Tablet/Desktop */}
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
         {/* Left: Light Hero & Voice Prompt */}
-        <div className="cosmic-card flex flex-col items-center justify-between rounded-3xl p-5 lg:col-span-4">
-          <div className="flex items-center justify-center gap-2">
-            <UltraCharacterImage
-              characterId="zero"
-              pose={heroPose}
-              customAvatar={profile.customHeroAvatar}
-              size={142}
-              showNameTag
-            />
-            <UltraCharacterImage
-              characterId="baltan"
-              monsterMood={monsterMood}
-              fallbackMonsterType="chomp"
-              size={112}
-              showNameTag
-            />
-          </div>
+        <div className="cosmic-card flex flex-col items-center justify-between rounded-3xl p-3.5 sm:p-5 lg:col-span-4">
+          <div className="flex w-full items-center justify-between gap-2 lg:flex-col lg:justify-center">
+            <div className="flex shrink-0 items-center justify-center gap-1 sm:gap-2">
+              <div className="scale-75 sm:scale-90 lg:scale-100">
+                <UltraCharacterImage
+                  characterId="zero"
+                  pose={heroPose}
+                  customAvatar={profile.customHeroAvatar}
+                  size={108}
+                  showNameTag
+                />
+              </div>
+              <div className="hidden sm:block lg:block">
+                <UltraCharacterImage
+                  characterId="baltan"
+                  monsterMood={monsterMood}
+                  fallbackMonsterType="chomp"
+                  size={96}
+                  showNameTag
+                />
+              </div>
+            </div>
 
-          <div className="mt-3 w-full rounded-2xl bg-slate-900/80 p-4 text-center">
-            <p className="text-lg font-bold leading-relaxed text-white">{question.prompt}</p>
-            <div className="mt-3 flex justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => void ttsClient.speakHero(question.prompt)}
-                className="kid-btn inline-flex items-center gap-2 rounded-full bg-sky-500/25 px-4 py-2 text-sm font-bold text-sky-200 hover:bg-sky-500/40"
-              >
-                <Volume2 className="h-5 w-5" />
-                再听一遍
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowHint(true);
-                  void ttsClient.speakGuide(question.hint);
-                }}
-                className="kid-btn inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-4 py-2 text-sm font-bold text-amber-200 hover:bg-amber-400/35"
-              >
-                <Lightbulb className="h-5 w-5" />
-                星宝提示
-              </button>
+            <div className="flex-1 rounded-2xl bg-slate-900/80 p-3 text-left lg:mt-3 lg:w-full lg:p-4 lg:text-center">
+              <p className="text-sm font-bold leading-snug text-white sm:text-base lg:text-lg">
+                {question.prompt}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5 lg:mt-3 lg:justify-center lg:gap-2">
+                <button
+                  type="button"
+                  onClick={() => void ttsClient.speakHero(question.prompt)}
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/40 sm:px-4 sm:py-2 sm:text-sm"
+                >
+                  <Volume2 className="h-4 w-4" />
+                  再听一遍
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHint(true);
+                    void ttsClient.speakGuide(question.hint);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/35 sm:px-4 sm:py-2 sm:text-sm"
+                >
+                  <Lightbulb className="h-4 w-4" />
+                  提示
+                </button>
+              </div>
             </div>
           </div>
 
@@ -265,9 +273,9 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
         </div>
 
         {/* Right: Interactive Visual Workspace + Chunky Options */}
-        <div className="eye-care-paper flex flex-col justify-between rounded-3xl p-6 lg:col-span-8">
+        <div className="eye-care-paper flex flex-col justify-between rounded-3xl p-4 sm:p-6 lg:col-span-8">
           {/* Interactive Visual Representation */}
-          <div className="flex min-h-[230px] flex-col items-center justify-center">
+          <div className="flex min-h-[165px] flex-col items-center justify-center sm:min-h-[220px]">
             {question.kind === 'count' && (
               <div className="w-full text-center">
                 <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-4 py-1 text-sm font-extrabold text-sky-700">
@@ -438,7 +446,7 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
           </div>
 
           {/* Chunky Answer Buttons */}
-          <div className="mt-6 grid grid-cols-3 gap-4">
+          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:mt-6 sm:gap-4">
             {question.options.map((opt) => (
               <motion.button
                 key={opt}
@@ -448,7 +456,7 @@ export function MathEngine({ chapter, onFinish }: MathEngineProps) {
                 whileTap={{ scale: 0.94 }}
                 onClick={() => void handleSelectOption(opt)}
                 data-testid={`math-option-${opt}`}
-                className="kid-btn rounded-2xl border-3 border-sky-300 bg-gradient-to-b from-white to-sky-50 py-5 text-4xl font-black text-slate-900 shadow-md hover:border-amber-400 hover:bg-amber-50 disabled:opacity-60"
+                className="kid-btn rounded-2xl border-3 border-sky-300 bg-gradient-to-b from-white to-sky-50 py-3.5 text-3xl font-black text-slate-900 shadow-md hover:border-amber-400 hover:bg-amber-50 disabled:opacity-60 sm:py-5 sm:text-4xl"
               >
                 {opt}
               </motion.button>

@@ -480,7 +480,7 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
         )}
 
         {/* 8 Rainbow Piano Keys */}
-        <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-3">
           {PIANO_KEYS.map((key, idx) => {
             const isTarget = !freePiano && targetNote?.noteIndex === idx;
             return (
@@ -490,7 +490,7 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
                 whileTap={{ scale: 0.94, y: 6 }}
                 onPointerDown={() => pressKey(idx)}
                 data-testid={`piano-key-${idx}`}
-                className={`relative flex h-56 flex-col items-center justify-end rounded-3xl border-4 pb-5 text-white shadow-xl transition-all ${
+                className={`relative flex h-28 flex-col items-center justify-end rounded-2xl border-3 pb-3 text-white shadow-xl transition-all sm:h-52 sm:rounded-3xl sm:border-4 sm:pb-5 ${
                   isTarget
                     ? 'scale-105 border-white shadow-[0_0_32px_rgba(250,204,21,0.95)]'
                     : 'border-white/35 opacity-90'
@@ -498,9 +498,9 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
                 style={{ backgroundColor: key.color }}
               >
                 {isTarget && (
-                  <span className="absolute top-4 animate-bounce text-3xl">⭐</span>
+                  <span className="absolute top-2 animate-bounce text-xl sm:top-4 sm:text-3xl">⭐</span>
                 )}
-                <span className="text-xl font-black drop-shadow">{key.label}</span>
+                <span className="text-sm font-black drop-shadow sm:text-xl">{key.label}</span>
               </motion.button>
             );
           })}
@@ -512,8 +512,8 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
   // ---------- FREE DRAWING & GUIDED DRAWING MODE ----------
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Left Tools Panel */}
-      <div className="cosmic-card flex flex-col justify-between gap-4 rounded-3xl p-4 lg:col-span-4">
+      {/* Tools Panel (Below canvas on mobile so child draws immediately; Left on tablet/desktop) */}
+      <div className="cosmic-card order-2 flex flex-col justify-between gap-3.5 rounded-3xl p-4 lg:order-1 lg:col-span-4 lg:gap-4">
         {chapter.mode === 'guided' && (
           <div className="rounded-2xl bg-slate-900/80 p-3">
             <div className="mb-2 text-xs font-bold text-amber-300">选择简笔画主题</div>
@@ -693,8 +693,8 @@ export function ArtEngine({ chapter, onFinish }: ArtEngineProps) {
         </div>
       </div>
 
-      {/* Right Large Touch Canvas */}
-      <div className="relative flex items-center justify-center overflow-hidden rounded-3xl border-4 border-sky-400/40 bg-slate-950 p-2 lg:col-span-8">
+      {/* Large Touch Canvas (First on mobile!) */}
+      <div className="relative order-1 flex items-center justify-center overflow-hidden rounded-3xl border-4 border-sky-400/40 bg-slate-950 p-2 lg:order-2 lg:col-span-8">
         <div className="relative aspect-[4/3] w-full max-w-[700px]">
           <canvas
             ref={canvasRef}

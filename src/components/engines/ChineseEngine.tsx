@@ -233,61 +233,65 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
         {/* Left Hero Companion */}
-        <div className="cosmic-card flex flex-col items-center justify-between rounded-3xl p-5 lg:col-span-4">
-          <div className="flex items-center gap-2">
-            <UltraCharacterImage
-              characterId="tiga"
-              pose={heroPose}
-              customAvatar={profile.customHeroAvatar}
-              size={140}
-              showNameTag
-            />
-            <UltraCharacterImage
-              characterId="zetton"
-              monsterMood={heroPose === 'beam' ? 'dizzy' : 'playful'}
-              fallbackMonsterType="foggy"
-              size={108}
-              showNameTag
-            />
+        <div className="cosmic-card flex flex-row items-center justify-between gap-3 rounded-3xl p-3.5 sm:p-5 lg:col-span-4 lg:flex-col">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="scale-75 sm:scale-90 lg:scale-100">
+              <UltraCharacterImage
+                characterId="tiga"
+                pose={heroPose}
+                customAvatar={profile.customHeroAvatar}
+                size={108}
+                showNameTag
+              />
+            </div>
+            <div className="hidden sm:block lg:block">
+              <UltraCharacterImage
+                characterId="zetton"
+                monsterMood={heroPose === 'beam' ? 'dizzy' : 'playful'}
+                fallbackMonsterType="foggy"
+                size={96}
+                showNameTag
+              />
+            </div>
           </div>
-          <div className="mt-3 w-full rounded-2xl bg-slate-900/80 p-4 text-center">
-            <div className="text-sm font-bold text-amber-300">汉字口诀</div>
-            <p className="mt-1 text-base leading-relaxed text-white">{item.mnemonic}</p>
+          <div className="flex-1 rounded-2xl bg-slate-900/80 p-3 text-left lg:mt-3 lg:w-full lg:p-4 lg:text-center">
+            <div className="text-xs font-bold text-amber-300 sm:text-sm">汉字口诀</div>
+            <p className="mt-1 text-sm leading-snug text-white sm:text-base">{item.mnemonic}</p>
             <button
               type="button"
               onClick={() => void ttsClient.speakGuide(`${item.char}，${item.words.join('、')}。${item.sentence}`)}
-              className="kid-btn mt-3 inline-flex items-center gap-2 rounded-full bg-rose-500/25 px-4 py-2 text-sm font-bold text-rose-100"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose-500/25 px-3 py-1.5 text-xs font-bold text-rose-100 sm:mt-3 sm:px-4 sm:py-2 sm:text-sm"
             >
-              <Volume2 className="h-5 w-5" />
+              <Volume2 className="h-4 w-4" />
               听读与造句
             </button>
           </div>
         </div>
 
         {/* Right Warm Eye-care Paper Workspace */}
-        <div className="eye-care-paper flex flex-col items-center justify-between rounded-3xl p-6 lg:col-span-8">
+        <div className="eye-care-paper flex flex-col items-center justify-between rounded-3xl p-4 sm:p-6 lg:col-span-8">
           {step === 'discover' && (
             <div className="flex w-full flex-col items-center text-center">
-              <div className="flex items-center gap-8">
-                <div className="flex h-32 w-32 items-center justify-center rounded-3xl bg-amber-100 text-7xl shadow-inner">
+              <div className="flex items-center gap-5 sm:gap-8">
+                <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-amber-100 text-5xl shadow-inner sm:h-32 sm:w-32 sm:text-7xl">
                   {item.emoji}
                 </div>
                 <div className="flex flex-col items-center">
-                  <span className="text-xl font-bold text-rose-500">{item.pinyin}</span>
+                  <span className="text-lg font-bold text-rose-500 sm:text-xl">{item.pinyin}</span>
                   <button
                     type="button"
                     onClick={() => void ttsClient.speakGuide(item.char)}
-                    className="text-8xl font-black text-slate-900 transition-transform active:scale-95"
+                    className="text-7xl font-black text-slate-900 transition-transform active:scale-95 sm:text-8xl"
                   >
                     {item.char}
                   </button>
-                  <span className="mt-1 text-base font-bold text-slate-600">{item.meaning}</span>
+                  <span className="mt-1 text-sm font-bold text-slate-600 sm:text-base">{item.meaning}</span>
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <div className="mt-4 flex flex-wrap justify-center gap-2 sm:mt-6 sm:gap-3">
                 {item.words.map((w) => (
                   <button
                     key={w}
@@ -296,7 +300,7 @@ export function ChineseEngine({ chapter, onFinish }: ChineseEngineProps) {
                       sfx.playTap();
                       void ttsClient.speakGuide(w);
                     }}
-                    className="kid-btn rounded-2xl border-2 border-rose-200 bg-rose-50 px-5 py-2.5 text-xl font-black text-rose-700 hover:bg-rose-100"
+                    className="rounded-2xl border-2 border-rose-200 bg-rose-50 px-3.5 py-2 text-base font-black text-rose-700 hover:bg-rose-100 sm:px-5 sm:py-2.5 sm:text-xl"
                   >
                     🔊 {w}
                   </button>

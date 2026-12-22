@@ -121,41 +121,41 @@ export default function UltramanEncyclopediaPage() {
       <TopBar backHref="/" backLabel="返回星海大厅" title="📚 光之国 · 奥特曼与怪兽大百科" />
 
       {/* Category Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
           <button
             type="button"
             onClick={() => handleSwitchTab('ultraman')}
             data-testid="encyclopedia-tab-ultraman"
-            className={`kid-btn rounded-2xl px-6 py-3 text-base font-black transition-all ${
+            className={`kid-btn rounded-2xl px-3 py-2.5 text-sm font-black transition-all sm:px-6 sm:py-3 sm:text-base ${
               tab === 'ultraman'
                 ? 'bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 text-white shadow-lg'
                 : 'bg-slate-800/90 text-slate-300'
             }`}
           >
-            ⚡ 奥特曼英雄图鉴 ({ULTRAMAN_ENCYCLOPEDIA.filter((e) => e.kind === 'ultraman').length})
+            ⚡ 奥特曼 ({ULTRAMAN_ENCYCLOPEDIA.filter((e) => e.kind === 'ultraman').length})
           </button>
           <button
             type="button"
             onClick={() => handleSwitchTab('kaiju')}
             data-testid="encyclopedia-tab-kaiju"
-            className={`kid-btn rounded-2xl px-6 py-3 text-base font-black transition-all ${
+            className={`kid-btn rounded-2xl px-3 py-2.5 text-sm font-black transition-all sm:px-6 sm:py-3 sm:text-base ${
               tab === 'kaiju'
                 ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 shadow-lg'
                 : 'bg-slate-800/90 text-slate-300'
             }`}
           >
-            🦖 经典怪兽图鉴 ({ULTRAMAN_ENCYCLOPEDIA.filter((e) => e.kind === 'kaiju').length})
+            🦖 经典怪兽 ({ULTRAMAN_ENCYCLOPEDIA.filter((e) => e.kind === 'kaiju').length})
           </button>
         </div>
 
-        <span className="rounded-full bg-amber-400/15 px-4 py-1.5 text-xs font-black text-amber-200">
+        <span className="hidden rounded-full bg-amber-400/15 px-4 py-1.5 text-xs font-black text-amber-200 sm:inline">
           纯科普 + 有声成长小故事 · 答对百科问答赚晶石！
         </span>
       </div>
 
-      {/* Horizontal Selectable Roster Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+      {/* Horizontal Swipeable Roster Strip on Mobile -> 8-col Grid on Desktop */}
+      <div className="no-scrollbar flex snap-x gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-8 lg:overflow-visible">
         {list.map((item) => {
           const isSelected = item.id === entry.id;
           return (
@@ -165,14 +165,14 @@ export default function UltramanEncyclopediaPage() {
               whileTap={{ scale: 0.94 }}
               onClick={() => handleSelectEntry(item)}
               data-testid={`ultra-card-${item.id}`}
-              className={`flex flex-col items-center rounded-2xl border-2 p-2.5 text-center transition-all ${
+              className={`flex min-w-[92px] shrink-0 snap-start flex-col items-center rounded-2xl border-2 p-2 text-center transition-all lg:min-w-0 lg:p-2.5 ${
                 isSelected
                   ? 'border-amber-300 bg-slate-800/95 shadow-[0_0_24px_rgba(250,204,21,0.45)]'
                   : 'border-slate-700/70 bg-slate-900/70 hover:border-sky-400/60'
               }`}
             >
-              <UltraCharacterImage characterId={item.id} size={76} />
-              <div className="mt-1.5 text-xs font-black text-white">{item.name}</div>
+              <UltraCharacterImage characterId={item.id} size={64} />
+              <div className="mt-1 line-clamp-1 text-xs font-black text-white">{item.name}</div>
               <div className="text-[10px] font-bold text-sky-300">{item.era}</div>
             </motion.button>
           );

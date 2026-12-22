@@ -23,12 +23,28 @@ body {
   color: #f8fafc;
 }
 
-/* Safe area utilities for iPad PWA standalone mode */
+/* Safe area utilities for mobile & iPad PWA standalone mode */
 .safe-pad {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-top: max(0.5rem, env(safe-area-inset-top));
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+  .safe-pad {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Warm eye-care paper surface for tracing, drawing & storybooks */
@@ -49,11 +65,18 @@ body {
 
 /* Kid-friendly chunky tactile button */
 .kid-btn {
-  min-height: 56px;
-  min-width: 56px;
+  min-height: 48px;
+  min-width: 48px;
   touch-action: manipulation;
   user-select: none;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+@media (min-width: 640px) {
+  .kid-btn {
+    min-height: 56px;
+    min-width: 56px;
+  }
 }
 
 .kid-btn:active {

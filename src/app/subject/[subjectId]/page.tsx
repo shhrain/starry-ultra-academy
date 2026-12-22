@@ -49,48 +49,48 @@ export default function SubjectRoadmapPage() {
       <TopBar backHref="/" backLabel="返回星海大厅" title={`${subject.planetName} · ${subject.name}`} />
 
       {/* Subject Banner */}
-      <section className="cosmic-card mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[2rem] p-6">
-        <div className="flex items-center gap-4">
+      <section className="cosmic-card mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:mb-6 sm:rounded-[2rem] sm:p-6">
+        <div className="flex items-center gap-3 sm:gap-4">
           <div
-            className={`flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br text-5xl shadow-xl ${subject.gradient}`}
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-3xl shadow-xl sm:h-20 sm:w-20 sm:text-5xl ${subject.gradient}`}
             style={{ boxShadow: `0 0 28px ${subject.glowColor}` }}
           >
             {subject.emoji}
           </div>
           <div>
-            <div className="text-sm font-black text-sky-300">{subject.planetName}</div>
-            <h1 className="text-3xl font-black text-white">{subject.name}</h1>
-            <p className="mt-1 text-sm text-slate-300">{subject.subtitle}</p>
+            <div className="text-xs font-black text-sky-300 sm:text-sm">{subject.planetName}</div>
+            <h1 className="text-2xl font-black text-white sm:text-3xl">{subject.name}</h1>
+            <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">{subject.subtitle}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => void ttsClient.speakHero(subject.voiceIntro)}
-            className="kid-btn inline-flex items-center gap-2 rounded-2xl bg-sky-500/20 px-4 py-2.5 text-sm font-bold text-sky-100 hover:bg-sky-500/35"
+            className="kid-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-500/20 px-4 py-2.5 text-sm font-bold text-sky-100 hover:bg-sky-500/35 sm:w-auto"
           >
             <Volume2 className="h-5 w-5" />
-            听星球介绍
+            听{subject.heroName}介绍
           </button>
         </div>
       </section>
 
       {/* Stage Switcher */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-6 sm:flex sm:flex-wrap sm:gap-3">
         <button
           type="button"
           onClick={() => {
             sfx.playTap();
             setActiveStage('stage-1-middle');
           }}
-          className={`kid-btn rounded-2xl px-6 py-3 text-base font-black transition-all ${
+          className={`kid-btn rounded-2xl px-3 py-2.5 text-xs font-black transition-all sm:px-6 sm:py-3 sm:text-base ${
             activeStage === 'stage-1-middle'
               ? 'bg-gradient-to-r from-amber-300 to-sky-400 text-slate-950 shadow-lg'
               : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
           }`}
         >
-          🌟 阶段一：幼儿园中班（5岁启蒙）
+          🌟 阶段一：中班启蒙
         </button>
 
         <button
@@ -100,14 +100,14 @@ export default function SubjectRoadmapPage() {
             setActiveStage('stage-2-prep');
           }}
           data-testid="stage-2-tab"
-          className={`kid-btn inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-base font-black transition-all ${
+          className={`kid-btn inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-black transition-all sm:px-6 sm:py-3 sm:text-base ${
             activeStage === 'stage-2-prep'
               ? 'bg-gradient-to-r from-violet-400 to-fuchsia-400 text-slate-950 shadow-lg'
               : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
           }`}
         >
-          {!profile.stage2Unlocked && <Lock className="h-4 w-4" />}
-          🚀 阶段二：大班幼小衔接（进阶）
+          {!profile.stage2Unlocked && <Lock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+          🚀 阶段二：幼小衔接
         </button>
       </div>
 

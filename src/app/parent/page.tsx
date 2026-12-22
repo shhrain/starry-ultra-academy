@@ -45,6 +45,8 @@ import type {
   WrongMonsterRecord,
 } from '@/types/learning';
 import { useAppStore } from '@/store/useAppStore';
+import { ttsClient } from '@/lib/audio/ttsClient';
+import { sfx } from '@/lib/audio/sfx';
 
 type ParentTab = 'overview' | 'knowledge' | 'mistakes' | 'settings' | 'sync';
 
@@ -321,15 +323,15 @@ export default function ParentPortalPage() {
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/* Navigation Tabs (horizontal swipe on mobile) */}
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
         {(
           [
-            { id: 'overview', label: '成长概览 & 多档案', icon: Users },
-            { id: 'knowledge', label: '知识点规划 & 幼小衔接', icon: BookOpen },
-            { id: 'mistakes', label: '错题整理 & 线下录入', icon: Bug },
-            { id: 'settings', label: '护眼、语音 & 系统自检', icon: Settings },
-            { id: 'sync', label: '云端同步 & 备份恢复', icon: Cloud },
+            { id: 'overview', label: '成长概览 & 档案', icon: Users },
+            { id: 'knowledge', label: '知识点 & 幼小衔接', icon: BookOpen },
+            { id: 'mistakes', label: '错题 & 线下录入', icon: Bug },
+            { id: 'settings', label: '护眼、语音 & 自检', icon: Settings },
+            { id: 'sync', label: '云端同步 & 备份', icon: Cloud },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -339,7 +341,7 @@ export default function ParentPortalPage() {
               type="button"
               onClick={() => setTab(t.id)}
               data-testid={`parent-tab-${t.id}`}
-              className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-black transition-all ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl px-3.5 py-2.5 text-xs font-black transition-all sm:gap-2 sm:px-4 sm:text-sm ${
                 tab === t.id
                   ? 'bg-sky-400 text-slate-950 shadow-md'
                   : 'bg-slate-800/85 text-slate-200 hover:bg-slate-700'
@@ -838,7 +840,29 @@ export default function ParentPortalPage() {
 
           {/* System Capabilities Self-Check */}
           <div className="cosmic-card flex flex-col gap-3 rounded-3xl p-5">
-            <h3 className="text-lg font-black text-white">🩺 系统能力实时自检 (/api/capabilities)</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg font-black text-white">🩺 系统能力实时自检</h3>
+              <button
+                type="button"
+                onClick={async () => {
+                  sfx.unlock();
+                  ttsClient.unlockFromUserGesture();
+                  sfx.playStarCollect();
+                  await ttsClient.speakHero('你好！我是迪迦奥特曼，现在声音测试非常清晰！');
+                  const eng = ttsClient.getLastEngine();
+                  showToast(
+                    eng === 'online-mp3'
+                      ? '语音正常：已播放云端 AI 音频 (MP3)！'
+                      : eng === 'browser-speech'
+                        ? '语音正常：已使用设备内置系统语音朗读！'
+                        : '已触发播报，请确认手机未静音并调大媒体音量。',
+                  );
+                }}
+                className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow"
+              >
+                🔊 一键测试语音与音效
+              </button>
+            </div>
             <div className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between rounded-2xl bg-slate-900/80 p-3.5">
                 <div>

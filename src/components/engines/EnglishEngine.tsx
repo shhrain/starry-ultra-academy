@@ -365,57 +365,61 @@ export function EnglishEngine({ chapter, onFinish }: EnglishEngineProps) {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
         {/* Left Hero Companion */}
-        <div className="cosmic-card flex flex-col items-center justify-between rounded-3xl p-5 lg:col-span-4">
-          <div className="flex items-center gap-2">
-            <UltraCharacterImage
-              characterId="z"
-              pose={heroPose}
-              customAvatar={profile.customHeroAvatar}
-              size={140}
-              showNameTag
-            />
-            <UltraCharacterImage
-              characterId="kanegon"
-              monsterMood={heroPose === 'beam' ? 'dizzy' : 'playful'}
-              fallbackMonsterType="bubble"
-              size={108}
-              showNameTag
-            />
+        <div className="cosmic-card flex flex-row items-center justify-between gap-3 rounded-3xl p-3.5 sm:p-5 lg:col-span-4 lg:flex-col">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="scale-75 sm:scale-90 lg:scale-100">
+              <UltraCharacterImage
+                characterId="z"
+                pose={heroPose}
+                customAvatar={profile.customHeroAvatar}
+                size={108}
+                showNameTag
+              />
+            </div>
+            <div className="hidden sm:block lg:block">
+              <UltraCharacterImage
+                characterId="kanegon"
+                monsterMood={heroPose === 'beam' ? 'dizzy' : 'playful'}
+                fallbackMonsterType="bubble"
+                size={96}
+                showNameTag
+              />
+            </div>
           </div>
-          <div className="mt-3 w-full rounded-2xl bg-slate-900/80 p-4 text-center">
-            <div className="text-sm font-bold text-violet-300">{item.phonicsHint}</div>
-            <p className="mt-1 text-base font-bold text-white">{item.exampleSentence}</p>
+          <div className="flex-1 rounded-2xl bg-slate-900/80 p-3 text-left lg:mt-3 lg:w-full lg:p-4 lg:text-center">
+            <div className="text-xs font-bold text-violet-300 sm:text-sm">{item.phonicsHint}</div>
+            <p className="mt-1 text-sm font-bold text-white sm:text-base">{item.exampleSentence}</p>
             <button
               type="button"
               onClick={() => void ttsClient.speakEnglish(`${item.letter}! ${item.word}! ${item.exampleSentence}`)}
-              className="kid-btn mt-3 inline-flex items-center gap-2 rounded-full bg-violet-500/30 px-4 py-2 text-sm font-bold text-violet-100"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-violet-500/30 px-3 py-1.5 text-xs font-bold text-violet-100 sm:mt-3 sm:px-4 sm:py-2 sm:text-sm"
             >
-              <Volume2 className="h-5 w-5" />
+              <Volume2 className="h-4 w-4" />
               听外教示范
             </button>
           </div>
         </div>
 
         {/* Right Interactive Card */}
-        <div className="eye-care-paper flex flex-col items-center justify-between rounded-3xl p-6 lg:col-span-8">
+        <div className="eye-care-paper flex flex-col items-center justify-between rounded-3xl p-4 sm:p-6 lg:col-span-8">
           {step === 'phonics' && (
             <div className="flex w-full flex-col items-center text-center">
-              <div className="flex items-center gap-8">
+              <div className="flex items-center gap-4 sm:gap-8">
                 <button
                   type="button"
                   onClick={() => void ttsClient.speakEnglish(`${item.letter}! ${item.word}`)}
-                  className="text-8xl font-black transition-transform active:scale-95"
+                  className="text-6xl font-black transition-transform active:scale-95 sm:text-8xl"
                   style={{ color: item.colorHex }}
                 >
                   {item.letter}
-                  <span className="ml-2 text-6xl opacity-80">{item.lowercase}</span>
+                  <span className="ml-1 text-4xl opacity-80 sm:ml-2 sm:text-6xl">{item.lowercase}</span>
                 </button>
-                <div className="flex flex-col items-center rounded-3xl bg-violet-50 px-6 py-4">
-                  <span className="text-6xl">{item.emoji}</span>
-                  <span className="mt-1 text-3xl font-black text-slate-900">{item.word}</span>
-                  <span className="text-sm font-bold text-slate-500">{item.zhMeaning}</span>
+                <div className="flex flex-col items-center rounded-3xl bg-violet-50 px-4 py-3 sm:px-6 sm:py-4">
+                  <span className="text-5xl sm:text-6xl">{item.emoji}</span>
+                  <span className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">{item.word}</span>
+                  <span className="text-xs font-bold text-slate-500 sm:text-sm">{item.zhMeaning}</span>
                 </div>
               </div>
 
@@ -491,7 +495,7 @@ export function EnglishEngine({ chapter, onFinish }: EnglishEngineProps) {
                 onPointerMove={handleCanvasMove}
                 onPointerUp={handleCanvasUp}
                 onPointerCancel={handleCanvasUp}
-                className="touch-canvas rounded-3xl border-4 border-violet-300 bg-white shadow-inner"
+                className="touch-canvas aspect-[320/260] w-full max-w-[320px] rounded-3xl border-4 border-violet-300 bg-white shadow-inner"
               />
               <div className="mt-5 flex gap-3">
                 <button
@@ -532,7 +536,7 @@ export function EnglishEngine({ chapter, onFinish }: EnglishEngineProps) {
                 听发音选卡片：{item.word}
               </button>
 
-              <div className="grid w-full grid-cols-3 gap-4">
+              <div className="grid w-full grid-cols-3 gap-2 sm:gap-4">
                 {matchOptions.map((opt) => (
                   <motion.button
                     key={opt.word}
@@ -540,11 +544,11 @@ export function EnglishEngine({ chapter, onFinish }: EnglishEngineProps) {
                     whileTap={{ scale: 0.94 }}
                     onClick={() => void handleMatchSelect(opt.word)}
                     data-testid={`en-choice-${opt.word}`}
-                    className="kid-btn flex flex-col items-center gap-2 rounded-3xl border-3 border-violet-200 bg-white p-5 shadow-md hover:border-amber-400 hover:bg-amber-50"
+                    className="kid-btn flex flex-col items-center gap-1.5 rounded-2xl border-3 border-violet-200 bg-white p-3 shadow-md hover:border-amber-400 hover:bg-amber-50 sm:gap-2 sm:rounded-3xl sm:p-5"
                   >
-                    <span className="text-6xl">{opt.emoji}</span>
-                    <span className="text-xl font-black text-slate-900">{opt.word}</span>
-                    <span className="text-xs font-bold text-slate-500">{opt.zhMeaning}</span>
+                    <span className="text-4xl sm:text-6xl">{opt.emoji}</span>
+                    <span className="text-base font-black text-slate-900 sm:text-xl">{opt.word}</span>
+                    <span className="text-[11px] font-bold text-slate-500 sm:text-xs">{opt.zhMeaning}</span>
                   </motion.button>
                 ))}
               </div>
