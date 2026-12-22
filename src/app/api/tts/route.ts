@@ -187,6 +187,7 @@ async function synthesizeDashScope(
 
   const model = process.env.DASHSCOPE_TTS_MODEL || 'qwen3-tts-flash';
   const voice = DASHSCOPE_VOICES[role] ?? DASHSCOPE_VOICES.guide;
+  const languageType = role === 'english' ? 'English' : 'Chinese';
 
   const res = await fetch(
     'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
@@ -196,8 +197,11 @@ async function synthesizeDashScope(
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model, input: { text, voice } }),
-      signal: AbortSignal.timeout(7000),
+      body: JSON.stringify({
+        model,
+        input: { text, voice, language_type: languageType },
+      }),
+      signal: AbortSignal.timeout(8000),
     },
   );
   if (!res.ok) throw new Error(`DashScope TTS HTTP ${res.status}`);
@@ -210,7 +214,7 @@ async function synthesizeDashScope(
     return { buffer: Buffer.from(json.output.audio.data, 'base64'), mimeType: 'audio/wav' };
   }
   if (json.output?.audio?.url) {
-    const audioRes = await fetch(json.output.audio.url, { signal: AbortSignal.timeout(7000) });
+    const audioRes = await fetch(json.output.audio.url, { signal: AbortSignal.timeout(8000) });
     if (!audioRes.ok) throw new Error(`DashScope audio fetch HTTP ${audioRes.status}`);
     return {
       buffer: Buffer.from(await audioRes.arrayBuffer()),
@@ -303,9 +307,16 @@ export async function POST(req: NextRequest) {
     let usedProvider = provider;
 
     if (provider === 'dashscope' && process.env.DASHSCOPE_API_KEY) {
-      const res = await synthesizeDashScope(text, role);
-      audioBuffer = res.buffer;
-      mimeType = res.mimeType;
+      try {
+        const res = await synthesizeDashScope(text, role);
+        audioBuffer = res.buffer;
+        mimeType = res.mimeType;
+        usedProvider = 'dashscope';
+      } catch {
+        // Automatic graceful fallback if 10K free tier runs out or transient timeout occurs
+        audioBuffer = await synthesizeGoogleTranslateTts(text, role);
+        usedProvider = 'cloud-mp3-fallback';
+      }
     } else if (provider === 'openai' && process.env.TTS_API_KEY) {
       audioBuffer = await synthesizeOpenAiCompatible(text, role, rate);
     } else if (provider === 'azure' && process.env.AZURE_SPEECH_KEY) {

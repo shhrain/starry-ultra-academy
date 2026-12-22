@@ -264,8 +264,8 @@ class TtsAudioManager {
 
     const controller = new AbortController();
     if (!isPreload) this.activeAbortController = controller;
-    // Fast 2200ms cutoff so user NEVER waits forever
-    const timeoutId = window.setTimeout(() => controller.abort(), 2200);
+    // Allow 5.5s for first-time DashScope synthesis + Beijing OSS fetch (subsequent plays are 0ms from IndexedDB!)
+    const timeoutId = window.setTimeout(() => controller.abort(), 5500);
 
     try {
       const res = await fetch('/api/tts', {
@@ -507,15 +507,7 @@ class TtsAudioManager {
       if (played || token !== this.requestCounter) return;
     }
 
-    // 3. Auto mode smart pick:
-    //    - If device already has a crisp native voice AND text is short/interactive, speak IMMEDIATELY (0ms lag!)
-    //      while silently warming cloud cache for next time if desired.
-    //    - Otherwise (or in 'cloud' mode), fetch fast parallel /api/tts MP3 with immediate loading feedback!
-    if (this.voiceMode === 'auto' && clean.length <= 16 && this.hasGoodNativeVoice(voiceRole)) {
-      const nativeOk = await this.speakViaBrowserNative(clean, voiceRole, rate, token);
-      if (nativeOk || token !== this.requestCounter) return;
-    }
-
+    // 3. Fetch studio-grade cloud TTS (Alibaba DashScope qwen3-tts-flash / MP3) & permanently cache in IndexedDB!
     this.emit({ isLoading: true, isSpeaking: false, currentText: clean, voiceRole });
 
     const blob = await this.fetchOrCacheBlob(clean, voiceRole, rate);
@@ -562,13 +554,9 @@ class TtsAudioManager {
     });
   }
 
-  preload(lines: Array<{ text: string; voiceRole?: VoiceRole }>): void {
-    if (typeof window === 'undefined' || this.voiceMode === 'native' || !this.isOnlineHealthy()) {
-      return;
-    }
-    const first = lines.find((l) => l.text.trim().length > 0);
-    if (!first) return;
-    void this.fetchOrCacheBlob(first.text, first.voiceRole ?? 'guide', this.globalRate, true);
+  preload(_lines: Array<{ text: string; voiceRole?: VoiceRole }>): void {
+    // Avoid speculative TTS calls so commercial free quota (e.g. DashScope 10K) is only spent on played lines.
+    return;
   }
 }
 
