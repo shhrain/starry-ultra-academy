@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Volume2 } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { UltraCharacterImage } from '@/components/characters/UltraCharacterImage';
 import { StarCompanionSvg } from '@/components/characters/StarCompanionSvg';
@@ -50,8 +50,14 @@ export function AudioUnlockOverlay() {
           </div>
         </div>
 
-        <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-sky-500/20 px-3.5 py-1 text-xs font-bold text-sky-200 sm:text-sm">
-          <Sparkles className="h-3.5 w-3.5 text-amber-300 sm:h-4 sm:w-4" />
+        <span className="mb-2 inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-500/20 py-1 pl-1.5 pr-3.5 text-xs font-bold text-sky-200 sm:text-sm">
+          <img
+            src="/logo.png"
+            alt="星海光之学院"
+            width={24}
+            height={24}
+            className="h-6 w-6 rounded-full ring-1 ring-amber-300/60"
+          />
           星海光之学院 · Stories of the Starry Sky
         </span>
 

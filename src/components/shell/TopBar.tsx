@@ -41,9 +41,15 @@ export function TopBar({ backHref, backLabel = '返回', title }: TopBarProps) {
               <span className="hidden sm:inline">{backLabel}</span>
             </Link>
           ) : (
-            <Link href="/" className="flex min-w-0 items-center gap-2">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-xl shadow-lg sm:h-11 sm:w-11 sm:rounded-2xl sm:text-2xl">
-                ⚡
+            <Link href="/" className="group flex min-w-0 items-center gap-2 sm:gap-2.5">
+              <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-amber-300/50 shadow-[0_0_16px_rgba(56,189,248,0.45)] transition-transform group-hover:scale-105 sm:h-11 sm:w-11 sm:rounded-2xl">
+                <img
+                  src="/logo.png"
+                  alt="星海光之学院"
+                  width={44}
+                  height={44}
+                  className="h-full w-full object-cover"
+                />
               </span>
               <div className="min-w-0">
                 <div className="truncate text-sm font-black leading-tight text-white sm:text-lg">
