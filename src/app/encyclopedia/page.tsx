@@ -244,6 +244,7 @@ export default function UltramanEncyclopediaPage() {
             className="my-2 flex justify-center transition-transform active:scale-95"
           >
             <UltraCharacterImage
+              key={entry.id}
               characterId={entry.id}
               pose={heroPose}
               monsterMood={heroPose === 'beam' ? 'captured' : 'playful'}

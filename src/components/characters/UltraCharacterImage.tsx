@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { LightHeroSvg, type HeroPose } from '@/components/characters/LightHeroSvg';
 import { MonsterSvg } from '@/components/characters/MonsterSvg';
@@ -33,6 +33,10 @@ export function UltraCharacterImage({
 
   const src = customAvatar || entry?.imageUrl;
   const isKaiju = entry?.kind === 'kaiju';
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [characterId, src]);
 
   if (!src || imgFailed) {
     return isKaiju ? (

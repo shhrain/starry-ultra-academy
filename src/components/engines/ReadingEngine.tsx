@@ -229,7 +229,7 @@ export function ReadingEngine({ chapter, onFinish }: ReadingEngineProps) {
           <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-10 -left-10 h-36 w-36 rounded-full bg-amber-300/15 blur-2xl" />
 
-          <div className="absolute left-3 top-3 rounded-full bg-black/40 px-3 py-1 text-xs font-bold text-white sm:left-4 sm:top-4">
+          <div className="absolute left-5 top-5 rounded-full bg-black/45 px-3.5 py-1 text-xs font-bold text-white">
             第 {page.pageNumber} / {chapter.pages.length} 页
           </div>
 
