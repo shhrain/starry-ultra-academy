@@ -22,7 +22,8 @@ export interface CanvasRenderContext {
   ox: number;
   oy: number;
   elapsed: number;
-  duration: number;
+  /** 0 while character is speaking & firing; ramps smoothly 0 -> 1 only AFTER speech ends */
+  closingProgress: number;
   theme: MoveThemeConfig;
   particles: FxParticle[];
   flags: { impactTriggered: boolean; seeded: boolean };
@@ -348,8 +349,9 @@ function renderParticles(ctx: CanvasRenderingContext2D, particles: FxParticle[])
 }
 
 export function renderArchetypeFrame(rc: CanvasRenderContext) {
-  const { ctx, w, h, ox, oy, elapsed, duration, theme, particles, flags } = rc;
-  const fadeOut = elapsed > duration - 450 ? Math.max(0, (duration - elapsed) / 450) : 1;
+  const { ctx, w, h, ox, oy, elapsed, closingProgress, theme, particles, flags } = rc;
+  const isClosing = closingProgress > 0;
+  const fadeOut = Math.max(0, 1 - closingProgress);
   const tx = w * 0.96;
 
   ctx.clearRect(0, 0, w, h);
@@ -360,7 +362,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
     // =========================================================================
     case 'tiga_zeperion': {
       // Rising "children's golden light" sparkles across the whole screen
-      if (elapsed < duration - 650 && Math.random() < 0.9) {
+      if (!isClosing && Math.random() < 0.85) {
         particles.push({
           x: Math.random() * w,
           y: h - 10,
@@ -442,24 +444,23 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = fadeOut;
 
-      const t = Math.min(1, elapsed / 1750);
-      // Curved twin boomerang flight paths across the entire screen
+      // Continuous figure-8 twin boomerang orbits for the full battle shout!
+      const leadTheta = elapsed * 0.0042;
       const cx = w * 0.56;
       const cy = h * 0.46;
       const rx = w * 0.34;
       const ry = h * 0.27;
 
-      // Glowing orbital slash ribbon trails
       const drawArcTrail = (sign: number, color: string) => {
         ctx.strokeStyle = color;
         ctx.lineWidth = 10;
         ctx.shadowBlur = 24;
         ctx.shadowColor = color;
         ctx.beginPath();
-        const steps = 42;
-        const maxTheta = t * Math.PI * 2.1;
+        const steps = 38;
+        const trailArc = Math.min(leadTheta, Math.PI * 1.45);
         for (let i = 0; i <= steps; i += 1) {
-          const a = (i / steps) * maxTheta;
+          const a = leadTheta - trailArc + (i / steps) * trailArc;
           const px = cx + Math.cos(a) * rx;
           const py = cy + Math.sin(a * 2 * sign) * ry * 0.72;
           if (i === 0) ctx.moveTo(px, py);
@@ -467,13 +468,11 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         }
         ctx.stroke();
 
-        // Leading Spinning Eye Slugger Blade
-        const leadA = maxTheta;
-        const bx = cx + Math.cos(leadA) * rx;
-        const by = cy + Math.sin(leadA * 2 * sign) * ry * 0.72;
+        const bx = cx + Math.cos(leadTheta) * rx;
+        const by = cy + Math.sin(leadTheta * 2 * sign) * ry * 0.72;
         drawSluggerBlade(ctx, bx, by, 1.35, elapsed * 0.025 * sign, color, '#FFFFFF');
 
-        if (elapsed < duration - 700) {
+        if (!isClosing) {
           particles.push({
             x: bx,
             y: by,
@@ -493,13 +492,14 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       drawArcTrail(1, '#38BDF8');
       drawArcTrail(-1, '#34D399');
 
-      // Giant Glowing X-Cross Slash Explosion at center-right (650ms -> 1950ms)
-      if (elapsed >= 620) {
-        const slashT = Math.min(1, (elapsed - 620) / 240);
-        const sLen = Math.min(w, h) * 0.34 * slashT;
+      // Pulsing Glowing X-Cross Slash at center-right throughout the move!
+      if (elapsed >= 580) {
+        const slashT = Math.min(1, (elapsed - 580) / 240);
+        const pulse = 0.85 + 0.22 * Math.sin(elapsed * 0.015);
+        const sLen = Math.min(w, h) * 0.34 * slashT * pulse;
         const drawSlashLine = (dx: number, dy: number, col: string) => {
           ctx.strokeStyle = col;
-          ctx.lineWidth = 22 * (1 - Math.max(0, (elapsed - 1250) / 900));
+          ctx.lineWidth = 20 * pulse;
           ctx.lineCap = 'round';
           ctx.shadowBlur = 34;
           ctx.shadowColor = col;
@@ -509,14 +509,14 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
           ctx.stroke();
 
           ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 8;
+          ctx.lineWidth = 7;
           ctx.beginPath();
           ctx.moveTo(cx - dx * sLen, cy - dy * sLen);
           ctx.lineTo(cx + dx * sLen, cy + dy * sLen);
           ctx.stroke();
         };
         drawSlashLine(1, 0.78, '#38BDF8');
-        if (elapsed >= 760) drawSlashLine(1, -0.78, '#34D399');
+        if (elapsed >= 720) drawSlashLine(1, -0.78, '#34D399');
         drawFourPointStar(ctx, cx, cy, 42 + Math.sin(elapsed * 0.03) * 10, elapsed * 0.01, '#FEF08A', fadeOut);
       }
 
@@ -652,7 +652,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         ctx.stroke();
       }
 
-      if (elapsed < duration - 650) {
+      if (!isClosing) {
         for (let k = 0; k < 3; k += 1) {
           const ang = Math.random() * Math.PI * 2;
           const spd = 7 + Math.random() * 12;
@@ -776,12 +776,13 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         drawFourPointStar(ctx, ox + 15, oy, 54, 0, '#38BDF8', Math.max(0, 1 - elapsed / 900));
       }
 
-      // 3 Spinning Jagged Ultra Slash Saw Discs flying across in curved fan trajectories!
+      // 3 Spinning Jagged Ultra Slash Saw Discs flying across continuously in curved fan waves!
       const lanes = [-0.22, 0, 0.22];
       lanes.forEach((curve, idx) => {
-        const localMs = elapsed - 180 - idx * 170;
+        const localMs = elapsed - 180 - idx * 220;
         if (localMs < 0) return;
-        const dt = Math.min(1.15, localMs / 820);
+        const dt = (localMs % 1500) / 1150;
+        if (dt > 1.12) return;
         const dx = ox + (w * 0.98 - ox) * dt;
         const dy = oy + Math.sin(dt * Math.PI) * h * curve;
 
@@ -864,9 +865,8 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         ctx.stroke();
       }
 
-      // Gleaming Silver Eye Slugger (冰斧) boomeranging high overhead and slashing through target!
-      const bt = Math.min(1, elapsed / 1700);
-      const angle = bt * Math.PI * 2;
+      // Gleaming Silver Eye Slugger (冰斧) boomeranging continuously overhead throughout the line!
+      const angle = elapsed * 0.0036;
       const sx = w * 0.52 - Math.cos(angle) * (w * 0.32);
       const sy = h * 0.34 - Math.sin(angle) * (h * 0.22);
       drawSluggerBlade(ctx, sx, sy, 1.45, elapsed * 0.03, '#E2E8F0', '#10B981');
@@ -1093,7 +1093,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       }
 
       // Flying seismic rocks shaken loose across the ground
-      if (elapsed < duration - 650 && Math.random() < 0.7) {
+      if (!isClosing && Math.random() < 0.7) {
         particles.push({
           x: ox + 80 + Math.random() * (w * 0.7),
           y: h * 0.74,
@@ -1143,7 +1143,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       drawSnowflake(ctx, targetX, targetY, snowR, elapsed * 0.004, '#ECFEFF', fadeOut);
       drawSnowflake(ctx, targetX, targetY, snowR * 0.58, -elapsed * 0.008, '#67E8F9', fadeOut);
 
-      if (elapsed < duration - 650 && Math.random() < 0.85) {
+      if (!isClosing && Math.random() < 0.85) {
         particles.push({
           x: Math.random() * w,
           y: Math.random() * h * 0.8,
@@ -1191,11 +1191,12 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
       ctx.fill();
       ctx.stroke();
 
-      // 3 Giant Blazing 1-Trillion-Degree Fireballs launching staggered across the sky!
+      // Continuous volleys of Blazing 1-Trillion-Degree Fireballs launching from behind barrier!
       [-110, 0, 110].forEach((yOff, idx) => {
-        const lm = elapsed - 220 - idx * 240;
+        const lm = elapsed - 220 - idx * 280;
         if (lm < 0) return;
-        const ft = Math.min(1.08, lm / 760);
+        const ft = (lm % 1650) / 1050;
+        if (ft > 1.1) return;
         const fx = shX + (w * 0.96 - shX) * ft;
         const fy = oy + yOff * ft;
         const orbR = idx === 1 ? 66 : 48;
@@ -1210,7 +1211,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         ctx.arc(fx, fy, orbR * 1.45, 0, Math.PI * 2);
         ctx.fill();
 
-        if (elapsed < duration - 700) {
+        if (!isClosing) {
           particles.push({
             x: fx - 24,
             y: fy + (Math.random() - 0.5) * 32,
@@ -1274,11 +1275,12 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
         );
       });
 
-      // 3 Golden Crescent Moon Blades ("月牙光刃") slicing across!
+      // Continuous Golden Crescent Moon Blades ("月牙光刃") slicing across!
       [-90, 0, 90].forEach((yOff, idx) => {
-        const lm = elapsed - 180 - idx * 200;
+        const lm = elapsed - 180 - idx * 240;
         if (lm < 0) return;
-        const ct = Math.min(1.1, lm / 780);
+        const ct = (lm % 1450) / 960;
+        if (ct > 1.1) return;
         const cx = ox + (w * 0.96 - ox) * ct;
         const cy = oy + yOff * (0.4 + ct * 0.8);
         drawCrescentBlade(ctx, cx, cy, 46, Math.sin(ct * 3) * 0.3, '#FACC15');
@@ -1292,7 +1294,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
     // 15. 皮古蒙 · 友善爱心彩虹泡泡音符雨（温馨可爱，零攻击光柱）
     // =========================================================================
     case 'pigmon_heart_bubbles': {
-      if (elapsed < duration - 550) {
+      if (!isClosing) {
         const pastel = ['#FB7185', '#F472B6', '#FDE047', '#38BDF8', '#A78BFA', '#34D399'];
         for (let k = 0; k < 2; k += 1) {
           const r = Math.random();
@@ -1334,7 +1336,7 @@ export function renderArchetypeFrame(rc: CanvasRenderContext) {
     case 'kanegon_coin_fountain': {
       const cx = w * 0.5;
       const cy = h * 0.48;
-      if (elapsed < duration - 650) {
+      if (!isClosing) {
         for (let k = 0; k < 3; k += 1) {
           particles.push({
             x: cx + (Math.random() - 0.5) * 40,

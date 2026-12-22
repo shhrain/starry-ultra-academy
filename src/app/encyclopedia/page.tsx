@@ -138,7 +138,6 @@ export default function UltramanEncyclopediaPage() {
       <SignatureMoveOverlay
         entry={ultimateEntry}
         onComplete={() => {
-          characterVoiceBank.stopAll();
           setUltimateEntry(null);
           setHeroPose('idle');
         }}

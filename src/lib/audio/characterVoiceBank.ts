@@ -6,6 +6,8 @@ export interface CharacterAudioSpec {
   id: string;
   /** Built-in static voice shout file in public/audio/ultimates/<id>.wav (0ms, zero AI call!) */
   voiceUrl: string;
+  /** Exact measured duration of the built-in voice clip in ms */
+  voiceDurationMs: number;
   /** Authentic original tokusatsu show sound clip in public/audio/tokusatsu/*.mp3 */
   tokusatsuSfxUrl?: string;
   /** Delay before starting the voice shout so authentic cry/roar hits cleanly first */
@@ -22,142 +24,158 @@ export const CHARACTER_AUDIO_SPECS: Record<string, CharacterAudioSpec> = {
   tiga: {
     id: 'tiga',
     voiceUrl: '/audio/ultimates/tiga.wav',
+    voiceDurationMs: 5280,
     tokusatsuSfxUrl: '/audio/tokusatsu/tiga_cry.mp3',
-    voiceDelayMs: 520,
-    sfxVolume: 0.72,
+    voiceDelayMs: 420,
+    sfxVolume: 0.68,
     battleLine: '光，就在每个小朋友心中！迪迦，哉佩利敖光线！',
     voiceTag: '迪迦原版战吼 + 内置温润英雄原声',
   },
   zero: {
     id: 'zero',
     voiceUrl: '/audio/ultimates/zero.wav',
+    voiceDurationMs: 5200,
     tokusatsuSfxUrl: '/audio/tokusatsu/ultraman_clash.mp3',
-    voiceDelayMs: 220,
-    sfxVolume: 0.65,
+    voiceDelayMs: 180,
+    sfxVolume: 0.6,
     battleLine: '想赢我？你还早两万年呢！看招，赛罗双头镖！',
     voiceTag: '赛罗内置少年战音 + 头镖破空音效',
   },
   z: {
     id: 'z',
     voiceUrl: '/audio/ultimates/z.wav',
+    voiceDurationMs: 4240,
     tokusatsuSfxUrl: '/audio/tokusatsu/ultraman_clash.mp3',
-    voiceDelayMs: 200,
-    sfxVolume: 0.62,
+    voiceDelayMs: 160,
+    sfxVolume: 0.58,
     battleLine: '请念出我的名字吧！泽塔奥特曼！泽斯蒂姆光线！',
     voiceTag: '泽塔内置热血原声 + 雷光爆发音效',
   },
   taro: {
     id: 'taro',
     voiceUrl: '/audio/ultimates/taro.wav',
+    voiceDurationMs: 3760,
     tokusatsuSfxUrl: '/audio/tokusatsu/taro_grunt.mp3',
-    voiceDelayMs: 460,
-    sfxVolume: 0.72,
+    voiceDelayMs: 380,
+    sfxVolume: 0.68,
     battleLine: '奥特六兄弟的力量合体！泰罗，斯特利姆光线！',
     voiceTag: '泰罗原版战吼 + 内置洪亮英雄声线',
   },
   blazar: {
     id: 'blazar',
     voiceUrl: '/audio/ultimates/blazar.wav',
+    voiceDurationMs: 4080,
     tokusatsuSfxUrl: '/audio/tokusatsu/ultraman_clash.mp3',
-    voiceDelayMs: 180,
-    sfxVolume: 0.65,
+    voiceDelayMs: 150,
+    sfxVolume: 0.6,
     battleLine: '哇哦哦哦！冲锋吧！布莱泽，螺旋光矛出击！',
     voiceTag: '布莱泽内置野性战吼 + 光矛破空音效',
   },
   ultraman: {
     id: 'ultraman',
     voiceUrl: '/audio/ultimates/ultraman.wav',
+    voiceDurationMs: 6960,
     tokusatsuSfxUrl: '/audio/tokusatsu/ultraman_shuwat.mp3',
-    voiceDelayMs: 650,
-    sfxVolume: 0.75,
+    voiceDelayMs: 540,
+    sfxVolume: 0.7,
     battleLine: '为了守护美丽的地球！斯派修姆光线，八分光轮！',
     voiceTag: '初代原版“SHUWATCH!” + 经典沉稳原声',
   },
   seven: {
     id: 'seven',
     voiceUrl: '/audio/ultimates/seven.wav',
+    voiceDurationMs: 7840,
     tokusatsuSfxUrl: '/audio/tokusatsu/seven_rise.mp3',
-    voiceDelayMs: 550,
-    sfxVolume: 0.58,
+    voiceDelayMs: 450,
+    sfxVolume: 0.52,
     battleLine: '看好我的冰斧吧！艾梅利姆光线，锁定发射！',
     voiceTag: '赛文原版变身音 + 睿智师父原声',
   },
   geed: {
     id: 'geed',
     voiceUrl: '/audio/ultimates/geed.wav',
+    voiceDurationMs: 6240,
     tokusatsuSfxUrl: '/audio/tokusatsu/ultraman_clash.mp3',
-    voiceDelayMs: 220,
-    sfxVolume: 0.62,
+    voiceDelayMs: 180,
+    sfxVolume: 0.58,
     battleLine: '遇到困难绝不放弃！捷德，毁灭爆裂！',
     voiceTag: '捷德内置热血少年原声',
   },
   leo: {
     id: 'leo',
     voiceUrl: '/audio/ultimates/leo.wav',
+    voiceDurationMs: 3760,
     tokusatsuSfxUrl: '/audio/tokusatsu/taro_grunt.mp3',
-    voiceDelayMs: 420,
-    sfxVolume: 0.68,
+    voiceDelayMs: 360,
+    sfxVolume: 0.64,
     battleLine: '刻苦训练，永不言败！接招吧，雷欧飞踢！',
     voiceTag: '雷欧战吼 + 内置格斗王厚重男声',
   },
   belial: {
     id: 'belial',
     voiceUrl: '/audio/ultimates/belial.wav',
+    voiceDurationMs: 5120,
     tokusatsuSfxUrl: '/audio/tokusatsu/vakishim_roar.mp3',
-    voiceDelayMs: 480,
-    sfxVolume: 0.62,
+    voiceDelayMs: 420,
+    sfxVolume: 0.56,
     battleLine: '哈哈哈！谁敢阻挡我贝利亚大爷？帝斯修姆光线！',
     voiceTag: '暗黑怪兽怒吼 + 内置反派烟嗓原声',
   },
   gomora: {
     id: 'gomora',
     voiceUrl: '/audio/ultimates/gomora.wav',
+    voiceDurationMs: 4400,
     tokusatsuSfxUrl: '/audio/tokusatsu/gomora_roar.mp3',
-    voiceDelayMs: 780,
-    sfxVolume: 0.72,
+    voiceDelayMs: 620,
+    sfxVolume: 0.66,
     battleLine: '吼！我是古代怪兽哥莫拉，尝尝我的超振动波！',
     voiceTag: '哥莫拉原版咆哮 + 内置浑厚怪兽原声',
   },
   baltan: {
     id: 'baltan',
     voiceUrl: '/audio/ultimates/baltan.wav',
+    voiceDurationMs: 5280,
     tokusatsuSfxUrl: '/audio/tokusatsu/baltan_laugh.mp3',
-    voiceDelayMs: 750,
-    sfxVolume: 0.68,
+    voiceDelayMs: 620,
+    sfxVolume: 0.62,
     battleLine: '嘿嘿嘿！猜猜哪一个才是真的我？忍者分身术！',
     voiceTag: '巴尔坦原版“フォッフォッ”笑声 + 外星腔原声',
   },
   zetton: {
     id: 'zetton',
     voiceUrl: '/audio/ultimates/zetton.wav',
+    voiceDurationMs: 6800,
     tokusatsuSfxUrl: '/audio/tokusatsu/jirass_roar.mp3',
-    voiceDelayMs: 650,
-    sfxVolume: 0.62,
+    voiceDelayMs: 520,
+    sfxVolume: 0.56,
     battleLine: '哔波波波！杰顿屏障展开，一兆度火球发射！',
     voiceTag: '特摄怪兽咆哮 + 杰顿冰冷原声',
   },
   eleking: {
     id: 'eleking',
     voiceUrl: '/audio/ultimates/eleking.wav',
+    voiceDurationMs: 3920,
     tokusatsuSfxUrl: '/audio/tokusatsu/ultraman_clash.mp3',
-    voiceDelayMs: 260,
-    sfxVolume: 0.6,
+    voiceDelayMs: 220,
+    sfxVolume: 0.55,
     battleLine: '滋滋滋！艾雷王充电完毕，五十万伏特大放电！',
     voiceTag: '高压电弧雷鸣 + 艾雷王搞怪原声',
   },
   pigmon: {
     id: 'pigmon',
     voiceUrl: '/audio/ultimates/pigmon.wav',
-    voiceDelayMs: 120,
-    sfxVolume: 0.6,
+    voiceDurationMs: 6720,
+    voiceDelayMs: 100,
+    sfxVolume: 0.55,
     battleLine: '叽叽！小朋友你好呀，皮古蒙最喜欢和你做好朋友啦！',
     voiceTag: '皮古蒙软萌可爱童声原声',
   },
   kanegon: {
     id: 'kanegon',
     voiceUrl: '/audio/ultimates/kanegon.wav',
-    voiceDelayMs: 120,
-    sfxVolume: 0.6,
+    voiceDurationMs: 7120,
+    voiceDelayMs: 100,
+    sfxVolume: 0.55,
     battleLine: '叮当叮当！闪亮亮的大金币来咯，咔嚓咔嚓真好吃！',
     voiceTag: '卡内贡机灵小大人原声',
   },
@@ -167,17 +185,50 @@ export const COLOR_TIMER_SFX_URL = '/audio/tokusatsu/color_timer.mp3';
 
 const CUSTOM_KEY_PREFIX = 'custom-ultimate:';
 
+type UltimateEndedListener = (characterId: string) => void;
+
 class CharacterVoiceBank {
   private sfxAudio: HTMLAudioElement | null = null;
   private voiceAudio: HTMLAudioElement | null = null;
   private timerAudio: HTMLAudioElement | null = null;
   private voiceDelayTimer: number | null = null;
+  private finishSafetyTimer: number | null = null;
+  private postSpeechHoldTimer: number | null = null;
   private activeObjectUrl: string | null = null;
+  private playToken = 0;
   private muted = false;
+  private endedListeners = new Set<UltimateEndedListener>();
 
   setMuted(muted: boolean) {
     this.muted = muted;
     if (muted) this.stopAll();
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  /** Subscribe to be notified the exact moment a character's built-in battle shout finishes playing */
+  onUltimateEnded(listener: UltimateEndedListener): () => void {
+    this.endedListeners.add(listener);
+    return () => {
+      this.endedListeners.delete(listener);
+    };
+  }
+
+  private notifyEnded(characterId: string, token: number) {
+    if (token !== this.playToken) return;
+    if (this.finishSafetyTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.finishSafetyTimer);
+      this.finishSafetyTimer = null;
+    }
+    if (this.postSpeechHoldTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.postSpeechHoldTimer);
+      this.postSpeechHoldTimer = null;
+    }
+    for (const listener of this.endedListeners) {
+      listener(characterId);
+    }
   }
 
   private ensureAudio(slot: 'sfx' | 'voice' | 'timer'): HTMLAudioElement | null {
@@ -198,13 +249,26 @@ class CharacterVoiceBank {
   }
 
   stopAll() {
-    if (this.voiceDelayTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.voiceDelayTimer);
-      this.voiceDelayTimer = null;
+    this.playToken += 1;
+    if (typeof window !== 'undefined') {
+      if (this.voiceDelayTimer !== null) {
+        window.clearTimeout(this.voiceDelayTimer);
+        this.voiceDelayTimer = null;
+      }
+      if (this.finishSafetyTimer !== null) {
+        window.clearTimeout(this.finishSafetyTimer);
+        this.finishSafetyTimer = null;
+      }
+      if (this.postSpeechHoldTimer !== null) {
+        window.clearTimeout(this.postSpeechHoldTimer);
+        this.postSpeechHoldTimer = null;
+      }
     }
     for (const el of [this.sfxAudio, this.voiceAudio]) {
       if (!el) continue;
       try {
+        el.onended = null;
+        el.onerror = null;
         el.pause();
         el.currentTime = 0;
       } catch {
@@ -240,22 +304,28 @@ class CharacterVoiceBank {
   }
 
   /**
-   * Play a character's built-in ultimate audio bundle (ZERO runtime AI TTS calls!):
-   * 1) Immediately stops any running AI narrator speech
-   * 2) Plays bespoke Web Audio beam/thunder/flame synth + authentic original tokusatsu cry/roar MP3
-   * 3) Plays either parent's custom uploaded/recorded audio (if set) OR built-in static /audio/ultimates/<id>.wav
+   * Play a character's built-in ultimate audio bundle (ZERO runtime AI TTS calls!)
+   * and notify SignatureMoveOverlay the exact moment the battle shout completes so
+   * visuals NEVER cut off mid-sentence!
    */
   async playUltimate(
     characterId: string,
     sfxStyle: 'beam' | 'electric' | 'flame' | 'sonic' | 'cheer' = 'beam',
   ): Promise<void> {
-    if (this.muted || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
 
-    // Stop any lingering AI narration so the built-in battle shout shines cleanly
     ttsClient.stop();
     this.stopAll();
-
+    const token = ++this.playToken;
     const spec = CHARACTER_AUDIO_SPECS[characterId] ?? CHARACTER_AUDIO_SPECS.tiga;
+
+    // If muted, still let the animation play cleanly for a comfortable 3.6s then fade out
+    if (this.muted) {
+      this.finishSafetyTimer = window.setTimeout(() => {
+        this.notifyEnded(characterId, token);
+      }, 3600);
+      return;
+    }
 
     // 1. Trigger synchronized Web Audio beam/lightning/flame/coin synth layer
     sfx.playSignatureMoveFx(sfxStyle);
@@ -280,6 +350,7 @@ class CharacterVoiceBank {
     let isCustom = false;
     try {
       const custom = await db.ttsCache.get(`${CUSTOM_KEY_PREFIX}${characterId}`);
+      if (token !== this.playToken) return;
       if (custom?.blob && custom.blob.size > 128) {
         if (this.activeObjectUrl) URL.revokeObjectURL(this.activeObjectUrl);
         this.activeObjectUrl = URL.createObjectURL(custom.blob);
@@ -290,21 +361,56 @@ class CharacterVoiceBank {
       // Fall back to built-in static clip
     }
 
+    const delay = isCustom ? 120 : spec.voiceDelayMs;
+    const expectedTotalMs = delay + spec.voiceDurationMs;
+
+    // Safety fallback timer in case audio fails or autoplay is restricted (never cuts early!)
+    this.finishSafetyTimer = window.setTimeout(() => {
+      this.notifyEnded(characterId, token);
+    }, Math.max(4200, expectedTotalMs + 1400));
+
     const startVoice = () => {
-      if (this.muted) return;
+      if (this.muted || token !== this.playToken) return;
       const vEl = this.ensureAudio('voice');
       if (!vEl) return;
+
+      const handleFinish = () => {
+        if (token !== this.playToken) return;
+        vEl.onended = null;
+        vEl.onerror = null;
+        // Brief 260ms heroic breath after the last syllable before starting smooth fade-out
+        this.postSpeechHoldTimer = window.setTimeout(() => {
+          this.notifyEnded(characterId, token);
+        }, 260);
+      };
+
       try {
+        vEl.onended = handleFinish;
+        vEl.onerror = () => {
+          if (token !== this.playToken) return;
+          // If voice file somehow failed to load, let the visual stay at least 3.2s
+          this.postSpeechHoldTimer = window.setTimeout(() => {
+            this.notifyEnded(characterId, token);
+          }, 2600);
+        };
         vEl.src = voiceSrc;
         vEl.volume = 1.0;
         vEl.playbackRate = 1.0;
-        void vEl.play().catch(() => {});
+        const p = vEl.play();
+        if (p) {
+          p.catch(() => {
+            // Autoplay blocked fallback: let visual complete gracefully at expected duration
+            if (token !== this.playToken) return;
+            this.postSpeechHoldTimer = window.setTimeout(() => {
+              this.notifyEnded(characterId, token);
+            }, spec.voiceDurationMs);
+          });
+        }
       } catch {
-        // Ignore
+        // Safety timer handles completion
       }
     };
 
-    const delay = isCustom ? 120 : spec.voiceDelayMs;
     if (delay <= 0) {
       startVoice();
     } else {

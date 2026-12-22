@@ -103,7 +103,6 @@ export default function GalaxyHomePage() {
         entry={activeUltimateEntry}
         customAvatar={profile.customHeroAvatar}
         onComplete={() => {
-          characterVoiceBank.stopAll();
           setActiveUltimateEntry(null);
           setHeroPose('idle');
         }}

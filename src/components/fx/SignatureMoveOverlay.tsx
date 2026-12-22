@@ -1,21 +1,22 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { UltraEncyclopediaEntry } from '@/data/ultramanEncyclopedia';
 import { getMoveTheme, type MoveThemeConfig } from '@/components/fx/moveThemes';
 import { renderArchetypeFrame, type FxParticle } from '@/components/fx/renderMoveCanvas';
-import { CHARACTER_AUDIO_SPECS } from '@/lib/audio/characterVoiceBank';
+import { CHARACTER_AUDIO_SPECS, characterVoiceBank } from '@/lib/audio/characterVoiceBank';
 
 export { getMoveTheme };
 
 interface SignatureMoveOverlayProps {
   entry: UltraEncyclopediaEntry | null;
   customAvatar?: string;
+  /** Called cleanly after audio finishes + smooth dissolve (or on manual tap skip) */
   onComplete: () => void;
 }
 
-const TOTAL_DURATION_MS = 3500;
+const FADE_OUT_MS = 460;
 
 function HeroCutInStage({
   entry,
@@ -27,25 +28,29 @@ function HeroCutInStage({
   heroSrc?: string;
 }) {
   if (theme.cutInMotion === 'clones') {
-    // 5 translucent glowing Baltan Ninja Shadow Clones across the viewport!
     const clonePositions = [
-      { left: '10%', top: '26%', delay: 0.04, opacity: 0.55 },
-      { left: '28%', top: '58%', delay: 0.1, opacity: 0.7 },
-      { left: '50%', top: '24%', delay: 0.0, opacity: 0.95 },
-      { left: '72%', top: '58%', delay: 0.14, opacity: 0.7 },
-      { left: '88%', top: '26%', delay: 0.18, opacity: 0.55 },
+      { left: '10%', top: '26%', delay: 0.04, opacity: 0.6 },
+      { left: '28%', top: '58%', delay: 0.1, opacity: 0.72 },
+      { left: '50%', top: '24%', delay: 0.0, opacity: 0.96 },
+      { left: '72%', top: '58%', delay: 0.14, opacity: 0.72 },
+      { left: '88%', top: '26%', delay: 0.18, opacity: 0.6 },
     ];
     return (
       <>
         {clonePositions.map((pos, idx) => (
           <motion.div
             key={idx}
-            initial={{ scale: 0.5, opacity: 0 }}
+            initial={{ scale: 0.55, opacity: 0 }}
             animate={{
-              scale: [0.6, 1.05, 0.96, 1.04],
-              opacity: [0, pos.opacity, pos.opacity * 0.45, pos.opacity],
+              scale: [0.95, 1.06, 0.95],
+              opacity: [pos.opacity * 0.45, pos.opacity, pos.opacity * 0.45],
             }}
-            transition={{ duration: 1.8, delay: pos.delay, ease: 'easeInOut' }}
+            transition={{
+              duration: 1.6,
+              delay: pos.delay,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
             style={{ left: pos.left, top: pos.top }}
             className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
           >
@@ -66,16 +71,15 @@ function HeroCutInStage({
   }
 
   if (theme.cutInMotion === 'dive_kick') {
-    // Leo rockets diagonally from top-left sky down toward bottom-right impact!
     return (
       <motion.div
         initial={{ left: '8%', top: '12%', scale: 0.75, rotate: -25, opacity: 0 }}
         animate={{
           left: ['8%', '46%', '72%'],
           top: ['12%', '42%', '60%'],
-          scale: [0.8, 1.2, 1.05],
-          rotate: [-22, -32, -10],
-          opacity: [0, 1, 0.95],
+          scale: [0.8, 1.2, 1.06],
+          rotate: [-22, -32, -8],
+          opacity: [0, 1, 1],
         }}
         transition={{ duration: 0.85, ease: 'easeIn' }}
         className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
@@ -101,15 +105,15 @@ function HeroCutInStage({
         initial={{ scale: 0.55, opacity: 0 }}
         animate={
           isCheer
-            ? { scale: [0.7, 1.14, 0.96, 1.1, 1.0], y: [20, -18, 6, -12, 0], opacity: 1 }
-            : { scale: [0.65, 1.24, 1.08], opacity: 1 }
+            ? { scale: [1.0, 1.1, 1.0], y: [0, -16, 0], opacity: 1 }
+            : { scale: [1.04, 1.14, 1.04], opacity: 1 }
         }
-        transition={{ duration: 1.5, ease: 'easeOut' }}
+        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
         className="pointer-events-none absolute left-1/2 top-[44%] z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
       >
         <motion.div
-          animate={{ rotate: 360, scale: [0.9, 1.15, 0.95] }}
-          transition={{ duration: 2.2, ease: 'linear' }}
+          animate={{ rotate: 360 }}
+          transition={{ duration: 2.6, repeat: Infinity, ease: 'linear' }}
           className="absolute h-48 w-48 rounded-full border-4 border-dashed opacity-80 sm:h-68 sm:w-68"
           style={{
             borderColor: theme.sparkColor,
@@ -130,21 +134,17 @@ function HeroCutInStage({
     );
   }
 
-  // Default dramatic left-stage hero cut-in
+  // Default dramatic left-stage hero cut-in with continuous spinning energy ring
   return (
     <motion.div
       initial={{ x: -160, scale: 0.72, opacity: 0 }}
-      animate={{
-        x: [null, 0, -6, 0],
-        scale: [null, 1.06, 1.12, 1.04],
-        opacity: [0, 1, 1, 0.92],
-      }}
-      transition={{ duration: 1.6, times: [0, 0.24, 0.42, 1], ease: 'easeOut' }}
+      animate={{ x: 0, scale: 1.06, opacity: 1 }}
+      transition={{ duration: 0.42, ease: 'easeOut' }}
       className="pointer-events-none absolute left-[3%] top-[46%] z-10 flex -translate-y-1/2 flex-col items-center sm:left-[7%]"
     >
       <motion.div
-        animate={{ rotate: 360, scale: [0.85, 1.18, 1.02] }}
-        transition={{ duration: 2.2, ease: 'linear' }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'linear' }}
         className="absolute h-44 w-44 rounded-full border-4 border-dashed opacity-75 sm:h-64 sm:w-64"
         style={{
           borderColor: theme.sparkColor,
@@ -174,10 +174,17 @@ export function SignatureMoveOverlay({
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const [isClosing, setIsClosing] = useState(false);
+  const closingStartRef = useRef<number | null>(null);
+
   useEffect(() => {
+    setIsClosing(false);
+    closingStartRef.current = null;
     if (!entry) return;
 
     const theme = getMoveTheme(entry);
+    const spec = CHARACTER_AUDIO_SPECS[entry.id];
+    const expectedTotalMs = (spec?.voiceDelayMs ?? 300) + (spec?.voiceDurationMs ?? 4800);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -198,9 +205,34 @@ export function SignatureMoveOverlay({
     const flags = { impactTriggered: false, seeded: false };
     const startTime = performance.now();
     let rafId = 0;
+    let finished = false;
+
+    const beginSmoothClose = () => {
+      if (closingStartRef.current !== null || finished) return;
+      closingStartRef.current = performance.now();
+      setIsClosing(true);
+    };
+
+    // Lock fade-out strictly to the exact moment the character's battle line finishes playing!
+    const unsubscribeAudio = characterVoiceBank.onUltimateEnded((endedId) => {
+      if (endedId === entry.id) {
+        beginSmoothClose();
+      }
+    });
+
+    // Hard safety ceiling so the overlay can never get stuck even if browser blocks audio events
+    const safetyTimer = window.setTimeout(
+      beginSmoothClose,
+      Math.max(4600, expectedTotalMs + 1600),
+    );
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
+      let closingProgress = 0;
+      if (closingStartRef.current !== null) {
+        closingProgress = Math.min(1, (now - closingStartRef.current) / FADE_OUT_MS);
+      }
+
       const w = window.innerWidth;
       const h = window.innerHeight;
       const isPortrait = h > w;
@@ -214,15 +246,16 @@ export function SignatureMoveOverlay({
         ox,
         oy,
         elapsed,
-        duration: TOTAL_DURATION_MS,
+        closingProgress,
         theme,
         particles,
         flags,
       });
 
-      if (elapsed < TOTAL_DURATION_MS) {
+      if (closingProgress < 1) {
         rafId = window.requestAnimationFrame(tick);
-      } else {
+      } else if (!finished) {
+        finished = true;
         onCompleteRef.current();
       }
     };
@@ -230,6 +263,9 @@ export function SignatureMoveOverlay({
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
+      finished = true;
+      unsubscribeAudio();
+      window.clearTimeout(safetyTimer);
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
@@ -239,25 +275,30 @@ export function SignatureMoveOverlay({
   const audioSpec = entry ? CHARACTER_AUDIO_SPECS[entry.id] : null;
   const heroSrc = customAvatar || entry?.imageUrl;
 
+  const handleManualSkip = () => {
+    characterVoiceBank.stopAll();
+    onComplete();
+  };
+
   return (
     <AnimatePresence>
       {entry && theme && (
         <motion.div
           key={entry.id}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+          animate={{ opacity: isClosing ? 0 : 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-          onClick={onComplete}
+          transition={{ duration: isClosing ? FADE_OUT_MS / 1000 : 0.24, ease: 'easeOut' }}
+          onClick={handleManualSkip}
           data-testid="signature-move-overlay"
           data-archetype={theme.archetype}
           className="fixed inset-0 z-50 cursor-pointer overflow-hidden bg-slate-950/82 backdrop-blur-[3px]"
         >
-          {/* Dynamic Theme Spotlight Backdrop */}
+          {/* Dynamic Theme Spotlight Backdrop — stays rich until audio completes! */}
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0.35, 0.85, 0.65, 0] }}
-            transition={{ duration: 2.35, times: [0, 0.25, 0.78, 1] }}
+            animate={{ opacity: isClosing ? 0 : 0.8 }}
+            transition={{ duration: 0.4 }}
             className="pointer-events-none absolute inset-0"
             style={{
               background:
@@ -267,12 +308,12 @@ export function SignatureMoveOverlay({
             }}
           />
 
-          {/* Gentle Eye-Safe Energy Ignition Flash (only for high-energy moves) */}
+          {/* Gentle Eye-Safe Energy Ignition Flash */}
           {theme.screenShake && (
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: [0, 0, 0.3, 0] }}
-              transition={{ duration: 0.75, times: [0, 0.44, 0.56, 1] }}
+              animate={{ opacity: [0, 0, 0.28, 0] }}
+              transition={{ duration: 0.72, times: [0, 0.42, 0.54, 1] }}
               className="pointer-events-none absolute inset-0 bg-white"
             />
           )}
@@ -282,12 +323,12 @@ export function SignatureMoveOverlay({
             animate={
               theme.screenShake
                 ? {
-                    x: [0, 0, -7, 8, -6, 5, -3, 2, 0],
-                    y: [0, 0, 4, -5, 4, -3, 2, 0, 0],
+                    x: [0, 0, -6, 7, -5, 4, -3, 2, 0],
+                    y: [0, 0, 3, -4, 3, -2, 1, 0, 0],
                   }
                 : { x: 0, y: 0 }
             }
-            transition={{ duration: 1.35, delay: 0.3, ease: 'easeOut' }}
+            transition={{ duration: 1.25, delay: 0.28, ease: 'easeOut' }}
             className="relative h-full w-full"
           >
             {/* Archetype-specific Character Cut-In Stage */}
@@ -301,10 +342,10 @@ export function SignatureMoveOverlay({
 
             {/* Tokusatsu Slanted Ultimate Skill Title Plate */}
             <motion.div
-              initial={{ x: 140, opacity: 0, scale: 0.8 }}
-              animate={{ x: 0, opacity: 1, scale: 1 }}
+              initial={{ x: 120, opacity: 0, scale: 0.85 }}
+              animate={{ x: 0, opacity: isClosing ? 0 : 1, scale: isClosing ? 0.94 : 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ delay: 0.24, type: 'spring', stiffness: 280, damping: 20 }}
+              transition={{ delay: isClosing ? 0 : 0.2, type: 'spring', stiffness: 260, damping: 22 }}
               className="pointer-events-none absolute inset-x-4 bottom-8 z-30 mx-auto flex max-w-xl flex-col items-center sm:bottom-12"
             >
               <div
@@ -332,7 +373,7 @@ export function SignatureMoveOverlay({
                 </div>
               </div>
               <span className="mt-2 rounded-full bg-slate-900/75 px-3 py-0.5 text-[11px] font-bold text-slate-300">
-                点击屏幕任意处可提前关闭
+                台词播完自动收招 · 点击任意处可提前关闭
               </span>
             </motion.div>
           </motion.div>

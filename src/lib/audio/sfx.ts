@@ -125,8 +125,8 @@ class SoundEffectEngine {
       filter.Q.setValueAtTime(1.4, beamStart);
 
       beamGain.gain.setValueAtTime(0.001, beamStart);
-      beamGain.gain.linearRampToValueAtTime(0.22, beamStart + 0.06);
-      beamGain.gain.setValueAtTime(0.19, beamStart + beamDur - 0.35);
+      beamGain.gain.linearRampToValueAtTime(0.14, beamStart + 0.06);
+      beamGain.gain.setValueAtTime(0.11, beamStart + beamDur - 0.35);
       beamGain.gain.exponentialRampToValueAtTime(0.001, beamStart + beamDur);
 
       carrier.connect(filter);
