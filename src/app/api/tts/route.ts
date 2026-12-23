@@ -4,8 +4,10 @@ import type { VoiceRole } from '@/types/curriculum';
 import {
   ALLOWED_AZURE_VOICES,
   ALLOWED_DASHSCOPE_VOICES,
+  ALLOWED_GEMINI_VOICES,
   AZURE_DEFAULT_ROLE_VOICES,
   DEFAULT_ROLE_VOICES,
+  GEMINI_DEFAULT_ROLE_VOICES,
   getAzureVoicePreset,
 } from '@/lib/audio/voiceCatalog';
 import { detectDashScopeLanguage, normalizeForSpeech } from '@/lib/audio/speechText';
@@ -44,6 +46,12 @@ const AZURE_VOICES: Record<VoiceRole, string> = {
   english: process.env.AZURE_VOICE_ENGLISH || AZURE_DEFAULT_ROLE_VOICES.english,
 };
 
+const GEMINI_VOICES: Record<VoiceRole, string> = {
+  hero: process.env.GEMINI_VOICE_HERO || GEMINI_DEFAULT_ROLE_VOICES.hero,
+  guide: process.env.GEMINI_VOICE_GUIDE || GEMINI_DEFAULT_ROLE_VOICES.guide,
+  english: process.env.GEMINI_VOICE_ENGLISH || GEMINI_DEFAULT_ROLE_VOICES.english,
+};
+
 function resolveDashScopeVoice(role: VoiceRole, requestedVoice?: string): string {
   if (requestedVoice && ALLOWED_DASHSCOPE_VOICES.has(requestedVoice)) {
     return requestedVoice;
@@ -58,11 +66,19 @@ function resolveAzureVoice(role: VoiceRole, requestedVoice?: string): string {
   return AZURE_VOICES[role] ?? AZURE_DEFAULT_ROLE_VOICES.guide;
 }
 
+function resolveGeminiVoice(role: VoiceRole, requestedVoice?: string): string {
+  if (requestedVoice && ALLOWED_GEMINI_VOICES.has(requestedVoice)) {
+    return requestedVoice;
+  }
+  return GEMINI_VOICES[role] ?? GEMINI_DEFAULT_ROLE_VOICES.guide;
+}
+
 const EDGE_TIMEOUT_MS = 2200;
 const GOOGLE_TIMEOUT_MS = 3000;
 const CIRCUIT_COOLDOWN_MS = 180_000;
 let edgeCircuitOpenUntil = 0;
 let googleCircuitOpenUntil = 0;
+let geminiRateLimitUntil = 0;
 
 // Lightweight in-memory LRU cache on warm serverless containers (0ms hit!)
 const MEMORY_CACHE_LIMIT = 150;
@@ -287,6 +303,124 @@ async function synthesizeOpenAiCompatible(
   return Buffer.from(await res.arrayBuffer());
 }
 
+function pcmToWav(
+  pcmData: Buffer,
+  sampleRate = 24000,
+  numChannels = 1,
+  bitsPerSample = 16,
+): Buffer {
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const header = Buffer.alloc(44);
+
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + pcmData.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16); // PCM fmt chunk size
+  header.writeUInt16LE(1, 20); // AudioFormat = 1 (PCM)
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcmData.length, 40);
+
+  return Buffer.concat([header, pcmData]);
+}
+
+async function synthesizeGemini(
+  text: string,
+  role: VoiceRole,
+  requestedVoice?: string,
+): Promise<{ buffer: Buffer; mimeType: string; voice: string }> {
+  if (Date.now() < geminiRateLimitUntil) {
+    throw new Error('Gemini TTS rate-limit cooldown active');
+  }
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
+
+  const model = (process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts').trim();
+  const voiceName = resolveGeminiVoice(role, requestedVoice);
+  const styledPrompt =
+    role === 'english'
+      ? `Say cheerfully and clearly for a 5-year-old child: ${text}`
+      : role === 'hero'
+        ? `用热情阳光、充满鼓励感的年轻奥特曼英雄口吻自然朗读：${text}`
+        : `用温柔亲切、富有童趣的幼儿园绘本老师口吻自然朗读：${text}`;
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: styledPrompt }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName },
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(14000),
+    },
+  );
+
+  if (res.status === 429) {
+    // Respect free-tier RPM limit cleanly for 25s while falling back to backup TTS
+    geminiRateLimitUntil = Date.now() + 25_000;
+    throw new Error('Gemini TTS HTTP 429 (free-tier rate limit)');
+  }
+  if (!res.ok) {
+    const errSnippet = await res.text().catch(() => '');
+    throw new Error(`Gemini TTS HTTP ${res.status}: ${errSnippet.slice(0, 140)}`);
+  }
+
+  const json = (await res.json()) as {
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{
+          inlineData?: { mimeType?: string; data?: string };
+        }>;
+      };
+    }>;
+  };
+
+  const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+  if (!inline?.data) {
+    throw new Error('Gemini TTS response missing inlineData audio');
+  }
+
+  const rawBuf = Buffer.from(inline.data, 'base64');
+  if (rawBuf.byteLength < 128) {
+    throw new Error('Gemini TTS returned empty audio');
+  }
+
+  const mime = (inline.mimeType || 'audio/L16;codec=pcm;rate=24000').toLowerCase();
+  if (mime.includes('pcm') || mime.includes('l16')) {
+    const rateMatch = mime.match(/rate=(\d+)/);
+    const sampleRate = rateMatch ? Number.parseInt(rateMatch[1], 10) || 24000 : 24000;
+    return {
+      buffer: pcmToWav(rawBuf, sampleRate, 1, 16),
+      mimeType: 'audio/wav',
+      voice: voiceName,
+    };
+  }
+
+  return {
+    buffer: rawBuf,
+    mimeType: inline.mimeType || 'audio/wav',
+    voice: voiceName,
+  };
+}
+
 function buildAzureSsml(params: {
   text: string;
   voiceName: string;
@@ -383,11 +517,13 @@ export async function POST(req: NextRequest) {
     const rate = typeof body.rate === 'number' && Number.isFinite(body.rate) ? body.rate : 1.0;
     const provider = (process.env.TTS_PROVIDER || 'fast').toLowerCase();
     const resolvedVoice =
-      provider === 'azure'
-        ? resolveAzureVoice(role, body.voice)
-        : provider === 'dashscope'
-          ? resolveDashScopeVoice(role, body.voice)
-          : role;
+      provider === 'gemini'
+        ? resolveGeminiVoice(role, body.voice)
+        : provider === 'azure'
+          ? resolveAzureVoice(role, body.voice)
+          : provider === 'dashscope'
+            ? resolveDashScopeVoice(role, body.voice)
+            : role;
 
     const cacheKey = `${provider}:${role}:${resolvedVoice}:${toEdgeRate(rate)}:${text}`;
     const cached = getCached(cacheKey);
@@ -408,7 +544,34 @@ export async function POST(req: NextRequest) {
     let usedProvider = provider;
     let usedVoice = resolvedVoice;
 
-    if (provider === 'dashscope' && process.env.DASHSCOPE_API_KEY) {
+    if (provider === 'gemini' && process.env.GEMINI_API_KEY) {
+      try {
+        const res = await synthesizeGemini(text, role, body.voice);
+        audioBuffer = res.buffer;
+        mimeType = res.mimeType;
+        usedProvider = 'gemini';
+        usedVoice = res.voice;
+      } catch (err) {
+        console.warn('[TTS] Gemini TTS failed, falling back:', err instanceof Error ? err.message : err);
+        if (process.env.DASHSCOPE_API_KEY) {
+          try {
+            const backup = await synthesizeDashScope(text, role);
+            audioBuffer = backup.buffer;
+            mimeType = backup.mimeType;
+            usedProvider = 'dashscope-fallback';
+            usedVoice = backup.voice;
+          } catch {
+            audioBuffer = await synthesizeGoogleTranslateTts(text, role);
+            usedProvider = 'cloud-mp3-fallback';
+            usedVoice = 'fallback';
+          }
+        } else {
+          audioBuffer = await synthesizeGoogleTranslateTts(text, role);
+          usedProvider = 'cloud-mp3-fallback';
+          usedVoice = 'fallback';
+        }
+      }
+    } else if (provider === 'dashscope' && process.env.DASHSCOPE_API_KEY) {
       try {
         const res = await synthesizeDashScope(text, role, body.voice);
         audioBuffer = res.buffer;

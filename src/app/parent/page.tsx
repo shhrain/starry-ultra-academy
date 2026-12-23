@@ -170,7 +170,11 @@ export default function ParentPortalPage() {
         if (data.capabilities) {
           setCapabilities(data.capabilities);
           const srvProvider: CatalogProvider =
-            data.capabilities.tts.provider === 'azure' ? 'azure' : 'dashscope';
+            data.capabilities.tts.provider === 'gemini'
+              ? 'gemini'
+              : data.capabilities.tts.provider === 'azure'
+                ? 'azure'
+                : 'dashscope';
           ttsClient.setActiveProvider(srvProvider);
           setRoleVoices(ttsClient.getRoleVoices());
         }
@@ -620,10 +624,14 @@ export default function ParentPortalPage() {
                 </div>
               </div>
 
-              {/* Provider-Aware Neural Voice Studio (25 Azure Neural / 33 DashScope voices) */}
+              {/* Provider-Aware Neural Voice Studio (Gemini / Azure / DashScope) */}
               {(() => {
                 const activeProvider: CatalogProvider =
-                  capabilities?.tts.provider === 'azure' ? 'azure' : 'dashscope';
+                  capabilities?.tts.provider === 'gemini'
+                    ? 'gemini'
+                    : capabilities?.tts.provider === 'azure'
+                      ? 'azure'
+                      : 'dashscope';
                 const activePresets = getRoleVoicePresets(activeProvider);
                 const totalVoiceCount =
                   activePresets.hero.length +
@@ -634,9 +642,11 @@ export default function ParentPortalPage() {
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-black text-amber-300">
-                          {activeProvider === 'azure'
-                            ? `🎙️ 微软 Azure Neural 角色音色工坊（${totalVoiceCount} 种官方情感人声，现场试听）`
-                            : `🎙️ 百炼 AI 角色音色工坊（${totalVoiceCount} 种分组人声，现场切换即试听）`}
+                          {activeProvider === 'gemini'
+                            ? `🎙️ Google Gemini TTS 角色音色工坊（${totalVoiceCount} 种原生情感声线，现场试听）`
+                            : activeProvider === 'azure'
+                              ? `🎙️ 微软 Azure Neural 角色音色工坊（${totalVoiceCount} 种官方情感人声，现场试听）`
+                              : `🎙️ 百炼 AI 角色音色工坊（${totalVoiceCount} 种分组人声，现场切换即试听）`}
                         </div>
                       </div>
                       <div className="flex gap-1.5">
@@ -647,9 +657,11 @@ export default function ParentPortalPage() {
                             setRoleVoices(ttsClient.getRoleVoices());
                             sfx.playTap();
                             showToast(
-                              activeProvider === 'azure'
-                                ? '已恢复推荐 Azure 音色（云希 / 晓伊 / Ana）'
-                                : '已恢复推荐高自然度音色（凯 / 乖小妹 / 詹妮弗）',
+                              activeProvider === 'gemini'
+                                ? '已恢复推荐 Gemini 音色（Puck / Aoede / Kore）'
+                                : activeProvider === 'azure'
+                                  ? '已恢复推荐 Azure 音色（云希 / 晓伊 / Ana）'
+                                  : '已恢复推荐高自然度音色（凯 / 乖小妹 / 詹妮弗）',
                             );
                           }}
                           className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:bg-slate-700"
@@ -812,11 +824,13 @@ export default function ParentPortalPage() {
                     await ttsClient.speakHero('你好呀！我是迪迦奥特曼，现在的神经网络真人语音听起来自然清晰吗？');
                     const snap = ttsClient.getSnapshot();
                     showToast(
-                      snap.lastProvider.includes('azure')
-                        ? `✅ Azure 官方 Neural 正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
-                        : snap.lastProvider.includes('dashscope')
-                          ? `✅ 百炼原声正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
-                          : '已触发语音自检播报',
+                      snap.lastProvider.includes('gemini')
+                        ? `✅ Google Gemini TTS 正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
+                        : snap.lastProvider.includes('azure')
+                          ? `✅ Azure 官方 Neural 正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
+                          : snap.lastProvider.includes('dashscope')
+                            ? `✅ 百炼原声正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
+                            : '已触发语音自检播报',
                     );
                   }}
                   className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow"

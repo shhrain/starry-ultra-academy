@@ -38,7 +38,9 @@ const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 function getRoleVoicesStorageKey(provider: CatalogProvider): string {
-  return provider === 'azure' ? 'starry-role-voices-azure-v1' : 'starry-role-voices-v1';
+  if (provider === 'azure') return 'starry-role-voices-azure-v1';
+  if (provider === 'gemini') return 'starry-role-voices-gemini-v1';
+  return 'starry-role-voices-v1';
 }
 
 function splitIntoSpeechChunks(text: string, maxLen = 70): string[] {
@@ -144,7 +146,8 @@ class TtsAudioManager {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { capabilities?: { tts?: { provider?: string } } } | null) => {
         const srv = data?.capabilities?.tts?.provider?.toLowerCase();
-        const nextProvider: CatalogProvider = srv === 'azure' ? 'azure' : 'dashscope';
+        const nextProvider: CatalogProvider =
+          srv === 'gemini' ? 'gemini' : srv === 'azure' ? 'azure' : 'dashscope';
         this.setActiveProvider(nextProvider);
       })
       .catch(() => {});

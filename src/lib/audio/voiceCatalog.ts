@@ -1,6 +1,6 @@
 import type { VoiceRole } from '@/types/curriculum';
 
-export type CatalogProvider = 'dashscope' | 'azure';
+export type CatalogProvider = 'dashscope' | 'azure' | 'gemini';
 
 export interface VoicePreset {
   id: string;
@@ -24,6 +24,12 @@ export const AZURE_DEFAULT_ROLE_VOICES: Record<VoiceRole, string> = {
   hero: 'zh-CN-YunxiNeural',
   guide: 'zh-CN-XiaoyiNeural',
   english: 'en-US-AnaNeural',
+};
+
+export const GEMINI_DEFAULT_ROLE_VOICES: Record<VoiceRole, string> = {
+  hero: 'Puck',
+  guide: 'Aoede',
+  english: 'Kore',
 };
 
 export const ROLE_VOICE_PRESETS: Record<VoiceRole, VoicePreset[]> = {
@@ -517,6 +523,174 @@ export const ALLOWED_AZURE_VOICES = new Set<string>([
   ...AZURE_ROLE_VOICE_PRESETS.english.map((v) => v.id),
 ]);
 
+export const GEMINI_ROLE_VOICE_PRESETS: Record<VoiceRole, VoicePreset[]> = {
+  hero: [
+    {
+      id: 'Puck',
+      name: 'Puck · 活力阳光少年英雄（推荐）',
+      group: 'Gemini 英雄主力声线',
+      tagline: '轻快热情有朝气，很有赛罗、泽塔的年轻战士感',
+      sampleText: '你好呀小小光之战士！我是赛罗奥特曼，今天我们一起去宇宙收集能量晶石吧！',
+    },
+    {
+      id: 'Fenrir',
+      name: 'Fenrir · 热血激昂战士男声',
+      group: 'Gemini 英雄主力声线',
+      tagline: '充满张力与爆发力，闯关加油打气超燃',
+      sampleText: '光之力量全开！准备好了吗？让我们一起发射必杀光线！',
+    },
+    {
+      id: 'Orus',
+      name: 'Orus · 浑厚正气光之队长',
+      group: 'Gemini 英雄主力声线',
+      tagline: '坚定稳重，像泰罗总教官发布星际任务',
+      sampleText: '全体光之小队员集合！新的星球探索任务现在开始！',
+    },
+    {
+      id: 'Charon',
+      name: 'Charon · 沉稳睿智光之师父',
+      group: 'Gemini 英雄主力声线',
+      tagline: '低沉博学、富有安全感，像赛文与奥特之父',
+      sampleText: '好孩子，慢慢想不着急，真正的光之力量藏在每天的思考里。',
+    },
+    {
+      id: 'Alnilam',
+      name: 'Alnilam · 爽朗温暖大哥哥',
+      group: 'Gemini 英雄主力声线',
+      tagline: '清爽自然的大哥哥声线，讲题耐心有亲和力',
+      sampleText: '太棒啦！你观察得真仔细，这一关一定难不倒你！',
+    },
+    {
+      id: 'Iapetus',
+      name: 'Iapetus · 清晰明快探险男声',
+      group: 'Gemini 英雄主力声线',
+      tagline: '吐字干脆清晰，适合数学点数与逻辑引导',
+      sampleText: '小手指点一颗数一声，一、二、三，一共有三颗能量晶石！',
+    },
+    {
+      id: 'Sadachbia',
+      name: 'Sadachbia · 活泼趣味小伙伴',
+      group: 'Gemini 英雄主力声线',
+      tagline: '生动有趣，像爱玩闹的星际小搭档',
+      sampleText: '哇塞！前面藏着一只调皮的巴尔坦星人，快来收服它！',
+    },
+  ],
+  guide: [
+    {
+      id: 'Aoede',
+      name: 'Aoede · 温柔亲切绘本老师（推荐）',
+      group: 'Gemini 幼师与绘本推荐',
+      tagline: '柔和轻盈、故事感极强，非常适合 5 岁启蒙引导与有声绘本',
+      sampleText: '星宝来啦！今天你想先去哪一颗光之星球玩游戏呀？',
+    },
+    {
+      id: 'Leda',
+      name: 'Leda · 清甜年轻邻家姐姐',
+      group: 'Gemini 幼师与绘本推荐',
+      tagline: '青春清甜、亲和力满格，孩子一听就喜欢',
+      sampleText: '太厉害了，你一眼就找到了太阳的日字，迪迦为你鼓掌！',
+    },
+    {
+      id: 'Zephyr',
+      name: 'Zephyr · 明亮欢快星宝精灵',
+      group: 'Gemini 幼师与绘本推荐',
+      tagline: '明亮灵动、自带笑意，特别适合互动小提示',
+      sampleText: '叮咚！星宝给你变出一颗亮晶晶的能量星星！',
+    },
+    {
+      id: 'Vindemiatrix',
+      name: 'Vindemiatrix · 柔情睡前妈妈音',
+      group: 'Gemini 幼师与绘本推荐',
+      tagline: '舒缓温柔，适合睡前绘本朗读与情绪安抚',
+      sampleText: '很久很久以前，在安静的蓝星云里，住着一颗会微笑的小星星。',
+    },
+    {
+      id: 'Laomedeia',
+      name: 'Laomedeia · 元气活泼动画少女',
+      group: 'Gemini 幼师与绘本推荐',
+      tagline: '情绪起伏生动，念绘本对话超有画面感',
+      sampleText: '哎呀，小怪兽把数字藏到哪里去啦？快来帮我找一找！',
+    },
+    {
+      id: 'Callirrhoe',
+      name: 'Callirrhoe · 松弛自然陪读姐姐',
+      group: 'Gemini 幼师与绘本推荐',
+      tagline: '自然生活化的松弛语调，零机械播音腔',
+      sampleText: '没关系哦，刚刚好像小手滑了一下，看清楚再点一次就好啦。',
+    },
+  ],
+  english: [
+    {
+      id: 'Kore',
+      name: 'Kore · 清晰地道美语女声（推荐）',
+      group: 'Gemini 母语英语启蒙',
+      tagline: '美式发音标准清晰、温和亲切，非常适合自然拼读与词汇启蒙',
+      sampleText: 'Hello little hero! A is for Apple! Great job!',
+    },
+    {
+      id: 'Zephyr',
+      name: 'Zephyr · 明亮轻快英文女声',
+      group: 'Gemini 母语英语启蒙',
+      tagline: '活泼欢快，带动孩子开口跟读',
+      sampleText: 'Awesome! Star, sun, and spaceship! Let us read together!',
+    },
+    {
+      id: 'Puck',
+      name: 'Puck · 阳光互动英语男声',
+      group: 'Gemini 母语英语启蒙',
+      tagline: '充满童趣与活力的英文男声',
+      sampleText: 'Wow! Look at that bright star in the sky! You did it!',
+    },
+    {
+      id: 'Autonoe',
+      name: 'Autonoe · 明朗热情外教女声',
+      group: 'Gemini 母语英语启蒙',
+      tagline: '吐字饱满圆润，鼓励感十足',
+      sampleText: 'Super hero! Can you find the red apple and the blue fish?',
+    },
+    {
+      id: 'Achird',
+      name: 'Achird · 亲切温和英文男声',
+      group: 'Gemini 母语英语启蒙',
+      tagline: '温柔耐心的英语故事大哥哥',
+      sampleText: 'Good job! Cat, dog, and panda are your space friends!',
+    },
+  ],
+};
+
+export const ALLOWED_GEMINI_VOICES = new Set<string>([
+  'Zephyr',
+  'Puck',
+  'Charon',
+  'Kore',
+  'Fenrir',
+  'Leda',
+  'Orus',
+  'Aoede',
+  'Callirrhoe',
+  'Autonoe',
+  'Enceladus',
+  'Iapetus',
+  'Umbriel',
+  'Algieba',
+  'Despina',
+  'Erinome',
+  'Algenib',
+  'Rasalgethi',
+  'Laomedeia',
+  'Achernar',
+  'Alnilam',
+  'Schedar',
+  'Gacrux',
+  'Pulcherrima',
+  'Achird',
+  'Zubenelgenubi',
+  'Vindemiatrix',
+  'Sadachbia',
+  'Sadaltager',
+  'Sulafat',
+]);
+
 const AZURE_PRESET_BY_ID: Record<string, VoicePreset> = [
   ...AZURE_ROLE_VOICE_PRESETS.hero,
   ...AZURE_ROLE_VOICE_PRESETS.guide,
@@ -534,21 +708,25 @@ export function getAzureVoicePreset(voiceId: string): VoicePreset | undefined {
 }
 
 export function getRoleVoicePresets(provider: CatalogProvider): Record<VoiceRole, VoicePreset[]> {
-  return provider === 'azure' ? AZURE_ROLE_VOICE_PRESETS : ROLE_VOICE_PRESETS;
+  if (provider === 'azure') return AZURE_ROLE_VOICE_PRESETS;
+  if (provider === 'gemini') return GEMINI_ROLE_VOICE_PRESETS;
+  return ROLE_VOICE_PRESETS;
 }
 
 export function getDefaultRoleVoices(provider: CatalogProvider): Record<VoiceRole, string> {
-  return provider === 'azure' ? AZURE_DEFAULT_ROLE_VOICES : DEFAULT_ROLE_VOICES;
+  if (provider === 'azure') return AZURE_DEFAULT_ROLE_VOICES;
+  if (provider === 'gemini') return GEMINI_DEFAULT_ROLE_VOICES;
+  return DEFAULT_ROLE_VOICES;
 }
 
 export function isVoiceAllowedForProvider(provider: CatalogProvider, voiceId: string): boolean {
-  return provider === 'azure'
-    ? ALLOWED_AZURE_VOICES.has(voiceId)
-    : ALLOWED_DASHSCOPE_VOICES.has(voiceId);
+  if (provider === 'azure') return ALLOWED_AZURE_VOICES.has(voiceId);
+  if (provider === 'gemini') return ALLOWED_GEMINI_VOICES.has(voiceId);
+  return ALLOWED_DASHSCOPE_VOICES.has(voiceId);
 }
 
 export function getVoiceLabel(voiceId: string): string {
-  for (const catalog of [AZURE_ROLE_VOICE_PRESETS, ROLE_VOICE_PRESETS]) {
+  for (const catalog of [GEMINI_ROLE_VOICE_PRESETS, AZURE_ROLE_VOICE_PRESETS, ROLE_VOICE_PRESETS]) {
     for (const role of ['hero', 'guide', 'english'] as const) {
       const found = catalog[role].find((v) => v.id === voiceId);
       if (found) return found.name.split('·')[0].trim();
