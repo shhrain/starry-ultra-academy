@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import bundledHanziStrokes from '@/data/hanziStrokes.json';
-import { DEFAULT_ROLE_VOICES } from '@/lib/audio/voiceCatalog';
+import { AZURE_DEFAULT_ROLE_VOICES, DEFAULT_ROLE_VOICES } from '@/lib/audio/voiceCatalog';
 
 export const runtime = 'nodejs';
 
@@ -20,11 +20,18 @@ export async function GET() {
     ttsLabel = `Azure Speech (${process.env.AZURE_SPEECH_REGION || 'eastasia'})`;
   }
 
-  const defaultVoices = {
-    hero: process.env.DASHSCOPE_VOICE_HERO || DEFAULT_ROLE_VOICES.hero,
-    guide: process.env.DASHSCOPE_VOICE_GUIDE || DEFAULT_ROLE_VOICES.guide,
-    english: process.env.DASHSCOPE_VOICE_ENGLISH || DEFAULT_ROLE_VOICES.english,
-  };
+  const defaultVoices =
+    provider === 'azure'
+      ? {
+          hero: process.env.AZURE_VOICE_HERO || AZURE_DEFAULT_ROLE_VOICES.hero,
+          guide: process.env.AZURE_VOICE_GUIDE || AZURE_DEFAULT_ROLE_VOICES.guide,
+          english: process.env.AZURE_VOICE_ENGLISH || AZURE_DEFAULT_ROLE_VOICES.english,
+        }
+      : {
+          hero: process.env.DASHSCOPE_VOICE_HERO || DEFAULT_ROLE_VOICES.hero,
+          guide: process.env.DASHSCOPE_VOICE_GUIDE || DEFAULT_ROLE_VOICES.guide,
+          english: process.env.DASHSCOPE_VOICE_ENGLISH || DEFAULT_ROLE_VOICES.english,
+        };
 
   const supabaseConfigured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,

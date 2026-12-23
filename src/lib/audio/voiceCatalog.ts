@@ -1,17 +1,29 @@
 import type { VoiceRole } from '@/types/curriculum';
 
+export type CatalogProvider = 'dashscope' | 'azure';
+
 export interface VoicePreset {
   id: string;
   name: string;
   group: string;
   tagline: string;
   sampleText: string;
+  /** Optional Azure Neural SSML express-as style (e.g. cheerful, affectionate, chat, gentle) */
+  azureStyle?: string;
+  /** Optional explicit BCP-47 locale for Azure SSML xml:lang */
+  azureLang?: string;
 }
 
 export const DEFAULT_ROLE_VOICES: Record<VoiceRole, string> = {
   hero: 'Kai',
   guide: 'Mia',
   english: 'Jennifer',
+};
+
+export const AZURE_DEFAULT_ROLE_VOICES: Record<VoiceRole, string> = {
+  hero: 'zh-CN-YunxiNeural',
+  guide: 'zh-CN-XiaoyiNeural',
+  english: 'en-US-AnaNeural',
 };
 
 export const ROLE_VOICE_PRESETS: Record<VoiceRole, VoicePreset[]> = {
@@ -260,6 +272,232 @@ export const ROLE_VOICE_PRESETS: Record<VoiceRole, VoicePreset[]> = {
   ],
 };
 
+export const AZURE_ROLE_VOICE_PRESETS: Record<VoiceRole, VoicePreset[]> = {
+  hero: [
+    {
+      id: 'zh-CN-YunxiNeural',
+      name: '云希 · 阳光少年奥特曼（推荐）',
+      group: '微软英雄主力声线',
+      tagline: '经典少年感 + 原生欢快情感风格，像迪迦/赛罗陪孩子探险',
+      sampleText: '你好呀小小光之战士！我是赛罗奥特曼，今天一起收集能量晶石吧！',
+      azureStyle: 'cheerful',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-YunjianNeural',
+      name: '云健 · 热血解说战士男声',
+      group: '微软英雄主力声线',
+      tagline: '铿锵有力、富有热血比赛张力，适合闯关加油打气',
+      sampleText: '光之力量全开！准备好了吗？让我们一起打败淘气怪兽！',
+      azureStyle: 'cheerful',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-YunfengNeural',
+      name: '云枫 · 爽朗温暖大哥哥',
+      group: '微软英雄主力声线',
+      tagline: '温和爽朗的大哥哥声线，讲题耐心有亲和力',
+      sampleText: '太棒啦！你观察得真仔细，这一关一定难不倒你！',
+      azureStyle: 'cheerful',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-YunyangNeural',
+      name: '云扬 · 洪亮正气光之队长',
+      group: '微软英雄主力声线',
+      tagline: '标准播音级清晰度，像泰罗总教官发布星际任务',
+      sampleText: '全体光之小队员集合！今天的新星球探索任务正式开始！',
+      azureStyle: 'narration-professional',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-YunzeNeural',
+      name: '云泽 · 沉稳睿智光之师父',
+      group: '微软英雄主力声线',
+      tagline: '厚重沉稳，像赛文与奥特之父般充满安全感',
+      sampleText: '好孩子，慢慢想不着急，真正的光之力量藏在每天的思考里。',
+      azureStyle: 'calm',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-YunxiaNeural',
+      name: '云夏 · 活泼可爱小男孩童声',
+      group: '童声与趣味声线',
+      tagline: '微软官方可爱男童声，像同龄小搭档一起闯关',
+      sampleText: '哇塞！快看前面有好多亮晶晶的能量星，我们一起数一数吧！',
+      azureStyle: 'cheerful',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-YunhaoNeural',
+      name: '云皓 · 活力青春青年音',
+      group: '童声与趣味声线',
+      tagline: '轻快热情的青春男声，很有泽塔的朝气感',
+      sampleText: '泽塔报到！今天我们也要元气满满地守护五颗光之星球！',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-HK-WanLungNeural',
+      name: '云龙 · 港风粤语男声',
+      group: '趣味方言彩蛋',
+      tagline: '地道港风粤语英雄声线，体验双语乐趣',
+      sampleText: '你好呀小小光之战士！今日同迪迦一齐去探险啦！',
+      azureLang: 'zh-HK',
+    },
+    {
+      id: 'zh-TW-YunJheNeural',
+      name: '云哲 · 温柔台腔大哥哥',
+      group: '趣味方言彩蛋',
+      tagline: '软糯温暖的台湾腔大哥哥，语气格外柔和',
+      sampleText: '哇，你真的好厉害耶！我们再一起挑战下一关吧！',
+      azureLang: 'zh-TW',
+    },
+  ],
+  guide: [
+    {
+      id: 'zh-CN-XiaoyiNeural',
+      name: '晓伊 · 灵动童趣女声（推荐）',
+      group: '微软幼师与绘本推荐',
+      tagline: '微软高人气灵动童趣声线，最适合 5 岁引导与星宝伴学',
+      sampleText: '星宝来啦！小手指点一点能量晶石，我们一起慢慢数清一共有几颗吧！',
+      azureStyle: 'cheerful',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-XiaoshuangNeural',
+      name: '晓双 · 软萌儿童绘本童声',
+      group: '微软幼师与绘本推荐',
+      tagline: '微软专门针对儿童有声绘本调校的软萌小童声',
+      sampleText: '很久很久以前，在亮晶晶的星云里，住着一颗爱微笑的小星星。',
+      azureStyle: 'chat',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-XiaoxiaoNeural',
+      name: '晓晓 · 温暖全能幼师女声',
+      group: '微软幼师与绘本推荐',
+      tagline: '情感极其丰富的旗舰女声，像幼儿园老师温柔陪伴',
+      sampleText: '太棒啦！你已经学会这个汉字了，我们一起来用它组个词吧！',
+      azureStyle: 'affectionate',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-XiaomengNeural',
+      name: '晓梦 · 甜美活泼动画少女',
+      group: '微软幼师与绘本推荐',
+      tagline: '甜美轻快，富有动画角色表现力',
+      sampleText: '叮咚！淘气小怪兽藏在这里啦，快用智慧光线收服它吧！',
+      azureStyle: 'chat',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-XiaohanNeural',
+      name: '晓涵 · 柔情睡前故事妈妈',
+      group: '微软幼师与绘本推荐',
+      tagline: '轻柔温暖，特别适合睡前绘本与情绪安抚故事',
+      sampleText: '深吸一口气，慢慢吹灭星星蜡烛，心里的乌云就会散开哦。',
+      azureStyle: 'gentle',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-XiaomoNeural',
+      name: '晓墨 · 知性清晰故事旁白',
+      group: '微软幼师与绘本推荐',
+      tagline: '咬字清晰、抑扬顿挫，适合百科科普与识字跟读',
+      sampleText: '太阳公公变成汉字日，高山变成汉字山，汉字里藏着好多图画呢！',
+      azureStyle: 'gentle',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-XiaochenNeural',
+      name: '晓辰 · 自然亲切邻家姐姐',
+      group: '微软幼师与绘本推荐',
+      tagline: '自然生活化的日常口语感，零播音腔',
+      sampleText: '没关系哦，刚刚好像小手滑了一下，我们看清楚再点一次！',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-liaoning-XiaobeiNeural',
+      name: '晓北 · 东北幽默大姐彩蛋',
+      group: '趣味方言彩蛋',
+      tagline: '自带喜剧效果的爽朗东北腔，逗孩子哈哈笑',
+      sampleText: '哎呀妈呀，咱家小战士也太机灵啦，这题一下就答对了！',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-CN-shaanxi-XiaoniNeural',
+      name: '晓妮 · 陕味亲切姐姐彩蛋',
+      group: '趣味方言彩蛋',
+      tagline: '地道有趣的陕西腔女声，听故事超新鲜',
+      sampleText: '美得很！小战士答得真棒，再来挑战下一关！',
+      azureLang: 'zh-CN',
+    },
+    {
+      id: 'zh-HK-HiuMaanNeural',
+      name: '晓曼 · 港风甜美粤语女声',
+      group: '趣味方言彩蛋',
+      tagline: '温柔甜美的香港粤语女声',
+      sampleText: '好叻呀小朋友！我哋一齐翻去下一页睇故事啦！',
+      azureLang: 'zh-HK',
+    },
+  ],
+  english: [
+    {
+      id: 'en-US-AnaNeural',
+      name: 'Ana · 地道美式萌娃童声（推荐）',
+      group: '微软母语英语启蒙',
+      tagline: '微软旗舰儿童美语声线，活泼可爱、发音纯正清晰，孩子最爱跟读',
+      sampleText: 'Hello little hero! A is for Apple! Great job!',
+      azureLang: 'en-US',
+    },
+    {
+      id: 'en-US-JennyNeural',
+      name: 'Jenny · 亲切自然美式女师',
+      group: '微软母语英语启蒙',
+      tagline: '吐字饱满圆润、自带热情微笑感的美式外教声线',
+      sampleText: 'Awesome! Star, sun, and spaceship! Let us read together!',
+      azureStyle: 'cheerful',
+      azureLang: 'en-US',
+    },
+    {
+      id: 'en-US-AriaNeural',
+      name: 'Aria · 表现力绘本女声',
+      group: '微软母语英语启蒙',
+      tagline: '韵律生动、故事感极强的美式英语女声',
+      sampleText: 'Wow! Look at that bright star in the sky! You did it!',
+      azureStyle: 'cheerful',
+      azureLang: 'en-US',
+    },
+    {
+      id: 'en-US-GuyNeural',
+      name: 'Guy · 阳光清晰美式男师',
+      group: '微软母语英语启蒙',
+      tagline: '清晰阳光的美式外教男声，适合自然拼读跟读',
+      sampleText: 'Super hero! Can you find the red apple and the blue fish?',
+      azureStyle: 'cheerful',
+      azureLang: 'en-US',
+    },
+    {
+      id: 'en-US-DavisNeural',
+      name: 'Davis · 温和绘本英文男声',
+      group: '微软母语英语启蒙',
+      tagline: '声音柔和温暖，适合英文小故事与词汇启蒙',
+      sampleText: 'Good job! Cat, dog, and panda are your space friends!',
+      azureStyle: 'cheerful',
+      azureLang: 'en-US',
+    },
+    {
+      id: 'en-US-JaneNeural',
+      name: 'Jane · 清亮活力英文女声',
+      group: '微软母语英语启蒙',
+      tagline: '元气轻快的美式英语女声，互动感强',
+      sampleText: 'Yay! Let us explore the starry galaxy together!',
+      azureStyle: 'cheerful',
+      azureLang: 'en-US',
+    },
+  ],
+};
+
 export const ALLOWED_DASHSCOPE_VOICES = new Set<string>([
   ...ROLE_VOICE_PRESETS.hero.map((v) => v.id),
   ...ROLE_VOICE_PRESETS.guide.map((v) => v.id),
@@ -273,10 +511,48 @@ export const ALLOWED_DASHSCOPE_VOICES = new Set<string>([
   'Sohee',
 ]);
 
+export const ALLOWED_AZURE_VOICES = new Set<string>([
+  ...AZURE_ROLE_VOICE_PRESETS.hero.map((v) => v.id),
+  ...AZURE_ROLE_VOICE_PRESETS.guide.map((v) => v.id),
+  ...AZURE_ROLE_VOICE_PRESETS.english.map((v) => v.id),
+]);
+
+const AZURE_PRESET_BY_ID: Record<string, VoicePreset> = [
+  ...AZURE_ROLE_VOICE_PRESETS.hero,
+  ...AZURE_ROLE_VOICE_PRESETS.guide,
+  ...AZURE_ROLE_VOICE_PRESETS.english,
+].reduce(
+  (acc, preset) => {
+    acc[preset.id] = preset;
+    return acc;
+  },
+  {} as Record<string, VoicePreset>,
+);
+
+export function getAzureVoicePreset(voiceId: string): VoicePreset | undefined {
+  return AZURE_PRESET_BY_ID[voiceId];
+}
+
+export function getRoleVoicePresets(provider: CatalogProvider): Record<VoiceRole, VoicePreset[]> {
+  return provider === 'azure' ? AZURE_ROLE_VOICE_PRESETS : ROLE_VOICE_PRESETS;
+}
+
+export function getDefaultRoleVoices(provider: CatalogProvider): Record<VoiceRole, string> {
+  return provider === 'azure' ? AZURE_DEFAULT_ROLE_VOICES : DEFAULT_ROLE_VOICES;
+}
+
+export function isVoiceAllowedForProvider(provider: CatalogProvider, voiceId: string): boolean {
+  return provider === 'azure'
+    ? ALLOWED_AZURE_VOICES.has(voiceId)
+    : ALLOWED_DASHSCOPE_VOICES.has(voiceId);
+}
+
 export function getVoiceLabel(voiceId: string): string {
-  for (const role of ['hero', 'guide', 'english'] as const) {
-    const found = ROLE_VOICE_PRESETS[role].find((v) => v.id === voiceId);
-    if (found) return found.name.split('·')[0].trim();
+  for (const catalog of [AZURE_ROLE_VOICE_PRESETS, ROLE_VOICE_PRESETS]) {
+    for (const role of ['hero', 'guide', 'english'] as const) {
+      const found = catalog[role].find((v) => v.id === voiceId);
+      if (found) return found.name.split('·')[0].trim();
+    }
   }
   return voiceId;
 }

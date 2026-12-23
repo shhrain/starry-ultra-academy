@@ -50,8 +50,9 @@ import { signOutAndClearCloudCache } from '@/lib/supabase/sync';
 import type { SubjectId, VoiceRole } from '@/types/curriculum';
 import {
   DEFAULT_ROLE_VOICES,
+  getRoleVoicePresets,
   getVoiceLabel,
-  ROLE_VOICE_PRESETS,
+  type CatalogProvider,
 } from '@/lib/audio/voiceCatalog';
 import type {
   AnswerRecord,
@@ -166,7 +167,13 @@ export default function ParentPortalPage() {
     void fetch('/api/capabilities')
       .then((r) => r.json())
       .then((data: { capabilities?: CapabilitiesPayload }) => {
-        if (data.capabilities) setCapabilities(data.capabilities);
+        if (data.capabilities) {
+          setCapabilities(data.capabilities);
+          const srvProvider: CatalogProvider =
+            data.capabilities.tts.provider === 'azure' ? 'azure' : 'dashscope';
+          ttsClient.setActiveProvider(srvProvider);
+          setRoleVoices(ttsClient.getRoleVoices());
+        }
       })
       .catch(() => {});
 
@@ -583,7 +590,7 @@ export default function ParentPortalPage() {
 
               <div>
                 <div className="mb-1.5 text-xs font-bold text-sky-300">
-                  语音播报引擎模式（推荐「⚡ 智能混合」优先阿里云百炼真人语音）
+                  语音播报引擎模式（推荐「⚡ 智能混合」优先云端神经网络真人语音）
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {(
@@ -613,107 +620,124 @@ export default function ParentPortalPage() {
                 </div>
               </div>
 
-              {/* Interactive DashScope Voice Studio (33 categorized voices) */}
-              <div className="rounded-2xl border border-sky-400/30 bg-slate-900/75 p-3.5">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-black text-amber-300">
-                      🎙️ 百炼 AI 角色音色工坊（33 种分组人声，现场切换即试听）
+              {/* Provider-Aware Neural Voice Studio (25 Azure Neural / 33 DashScope voices) */}
+              {(() => {
+                const activeProvider: CatalogProvider =
+                  capabilities?.tts.provider === 'azure' ? 'azure' : 'dashscope';
+                const activePresets = getRoleVoicePresets(activeProvider);
+                const totalVoiceCount =
+                  activePresets.hero.length +
+                  activePresets.guide.length +
+                  activePresets.english.length;
+                return (
+                  <div className="rounded-2xl border border-sky-400/30 bg-slate-900/75 p-3.5">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-amber-300">
+                          {activeProvider === 'azure'
+                            ? `🎙️ 微软 Azure Neural 角色音色工坊（${totalVoiceCount} 种官方情感人声，现场试听）`
+                            : `🎙️ 百炼 AI 角色音色工坊（${totalVoiceCount} 种分组人声，现场切换即试听）`}
+                        </div>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            ttsClient.resetRoleVoices();
+                            setRoleVoices(ttsClient.getRoleVoices());
+                            sfx.playTap();
+                            showToast(
+                              activeProvider === 'azure'
+                                ? '已恢复推荐 Azure 音色（云希 / 晓伊 / Ana）'
+                                : '已恢复推荐高自然度音色（凯 / 乖小妹 / 詹妮弗）',
+                            );
+                          }}
+                          className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:bg-slate-700"
+                        >
+                          恢复推荐
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const cleared = await ttsClient.clearAudioCache();
+                            sfx.playTap();
+                            showToast(`已清空 ${cleared} 条本地语音缓存！`);
+                          }}
+                          className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-200 hover:bg-rose-500/35"
+                        >
+                          清空缓存
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2.5">
+                      {(
+                        [
+                          { role: 'hero', label: `🦸 奥特曼英雄 (${activePresets.hero.length}种)` },
+                          { role: 'guide', label: `✨ 星宝与绘本朗读 (${activePresets.guide.length}种)` },
+                          { role: 'english', label: `🔤 英语自然拼读 (${activePresets.english.length}种)` },
+                        ] as const
+                      ).map(({ role, label }) => {
+                        const presets = activePresets[role];
+                        const selectedId = roleVoices[role];
+                        const activePreset = presets.find((p) => p.id === selectedId) ?? presets[0];
+                        const groups = Array.from(new Set(presets.map((p) => p.group)));
+                        return (
+                          <div key={role} className="rounded-xl bg-slate-950/70 p-2.5">
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-white">{label}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.unlock();
+                                  ttsClient.unlockFromUserGesture();
+                                  void ttsClient.speak(activePreset.sampleText, {
+                                    voiceRole: role,
+                                    voiceOverride: activePreset.id,
+                                  });
+                                }}
+                                className="rounded-lg bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-400/35"
+                              >
+                                🔊 试听
+                              </button>
+                            </div>
+                            <select
+                              value={activePreset.id}
+                              onChange={(e) => {
+                                const nextVoice = e.target.value;
+                                ttsClient.setRoleVoice(role, nextVoice);
+                                setRoleVoices(ttsClient.getRoleVoices());
+                                const chosen = presets.find((p) => p.id === nextVoice);
+                                if (chosen) {
+                                  void ttsClient.speak(chosen.sampleText, {
+                                    voiceRole: role,
+                                    voiceOverride: chosen.id,
+                                  });
+                                }
+                              }}
+                              data-testid={`voice-select-${role}`}
+                              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-100"
+                            >
+                              {groups.map((grp) => (
+                                <optgroup key={grp} label={grp}>
+                                  {presets
+                                    .filter((p) => p.group === grp)
+                                    .map((p) => (
+                                      <option key={p.id} value={p.id}>
+                                        {p.name}
+                                      </option>
+                                    ))}
+                                </optgroup>
+                              ))}
+                            </select>
+                            <div className="mt-1 text-[11px] text-slate-400">{activePreset.tagline}</div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        ttsClient.resetRoleVoices();
-                        setRoleVoices(ttsClient.getRoleVoices());
-                        sfx.playTap();
-                        showToast('已恢复推荐高自然度音色（凯 / 乖小妹 / 詹妮弗）');
-                      }}
-                      className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:bg-slate-700"
-                    >
-                      恢复推荐
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const cleared = await ttsClient.clearAudioCache();
-                        sfx.playTap();
-                        showToast(`已清空 ${cleared} 条本地语音缓存！`);
-                      }}
-                      className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-200 hover:bg-rose-500/35"
-                    >
-                      清空缓存
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2.5">
-                  {(
-                    [
-                      { role: 'hero', label: `🦸 奥特曼英雄 (${ROLE_VOICE_PRESETS.hero.length}种)` },
-                      { role: 'guide', label: `✨ 星宝与绘本朗读 (${ROLE_VOICE_PRESETS.guide.length}种)` },
-                      { role: 'english', label: `🔤 英语自然拼读 (${ROLE_VOICE_PRESETS.english.length}种)` },
-                    ] as const
-                  ).map(({ role, label }) => {
-                    const presets = ROLE_VOICE_PRESETS[role];
-                    const selectedId = roleVoices[role];
-                    const activePreset = presets.find((p) => p.id === selectedId) ?? presets[0];
-                    const groups = Array.from(new Set(presets.map((p) => p.group)));
-                    return (
-                      <div key={role} className="rounded-xl bg-slate-950/70 p-2.5">
-                        <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-white">{label}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sfx.unlock();
-                              ttsClient.unlockFromUserGesture();
-                              void ttsClient.speak(activePreset.sampleText, {
-                                voiceRole: role,
-                                voiceOverride: activePreset.id,
-                              });
-                            }}
-                            className="rounded-lg bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-400/35"
-                          >
-                            🔊 试听
-                          </button>
-                        </div>
-                        <select
-                          value={selectedId}
-                          onChange={(e) => {
-                            const nextVoice = e.target.value;
-                            ttsClient.setRoleVoice(role, nextVoice);
-                            setRoleVoices(ttsClient.getRoleVoices());
-                            const chosen = presets.find((p) => p.id === nextVoice);
-                            if (chosen) {
-                              void ttsClient.speak(chosen.sampleText, {
-                                voiceRole: role,
-                                voiceOverride: chosen.id,
-                              });
-                            }
-                          }}
-                          data-testid={`voice-select-${role}`}
-                          className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-100"
-                        >
-                          {groups.map((grp) => (
-                            <optgroup key={grp} label={grp}>
-                              {presets
-                                .filter((p) => p.group === grp)
-                                .map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name}
-                                  </option>
-                                ))}
-                            </optgroup>
-                          ))}
-                        </select>
-                        <div className="mt-1 text-[11px] text-slate-400">{activePreset.tagline}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                );
+              })()}
 
               <div>
                 <div className="mb-1.5 text-xs font-bold text-sky-300">
@@ -785,12 +809,14 @@ export default function ParentPortalPage() {
                     sfx.unlock();
                     ttsClient.unlockFromUserGesture();
                     sfx.playStarCollect();
-                    await ttsClient.speakHero('你好呀！我是迪迦奥特曼，现在的百炼原声听起来自然清晰吗？');
+                    await ttsClient.speakHero('你好呀！我是迪迦奥特曼，现在的神经网络真人语音听起来自然清晰吗？');
                     const snap = ttsClient.getSnapshot();
                     showToast(
-                      snap.lastProvider.includes('dashscope')
-                        ? `✅ 百炼原声正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
-                        : '已触发语音自检播报',
+                      snap.lastProvider.includes('azure')
+                        ? `✅ Azure 官方 Neural 正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
+                        : snap.lastProvider.includes('dashscope')
+                          ? `✅ 百炼原声正常：${getVoiceLabel(snap.lastVoice)} (${snap.lastVoice})`
+                          : '已触发语音自检播报',
                     );
                   }}
                   className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow"

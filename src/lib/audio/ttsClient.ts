@@ -1,6 +1,10 @@
 import { db } from '@/lib/db/dexie';
 import type { VoiceRole } from '@/types/curriculum';
-import { ALLOWED_DASHSCOPE_VOICES, DEFAULT_ROLE_VOICES } from '@/lib/audio/voiceCatalog';
+import {
+  getDefaultRoleVoices,
+  isVoiceAllowedForProvider,
+  type CatalogProvider,
+} from '@/lib/audio/voiceCatalog';
 
 export type VoiceMode = 'auto' | 'native' | 'cloud';
 
@@ -27,12 +31,15 @@ export interface TtsSnapshot {
 
 type TtsListener = (snapshot: TtsSnapshot) => void;
 
-const CACHE_VERSION = 'v5';
-const ROLE_VOICES_STORAGE_KEY = 'starry-role-voices-v1';
+const CACHE_VERSION = 'v6';
 const VOICE_MODE_STORAGE_KEY = 'starry-voice-mode';
 const MIGRATION_V5_KEY = 'starry-tts-migrated-v5';
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function getRoleVoicesStorageKey(provider: CatalogProvider): string {
+  return provider === 'azure' ? 'starry-role-voices-azure-v1' : 'starry-role-voices-v1';
+}
 
 function splitIntoSpeechChunks(text: string, maxLen = 70): string[] {
   const clean = text.trim();
@@ -65,7 +72,8 @@ class TtsAudioManager {
   /** Pure 1.0x default avoids browser WSOLA time-stretching warble on neural WAV audio */
   private globalRate = 1.0;
   private voiceMode: VoiceMode = 'auto';
-  private roleVoices: Record<VoiceRole, string> = { ...DEFAULT_ROLE_VOICES };
+  private activeProvider: CatalogProvider = 'dashscope';
+  private roleVoices: Record<VoiceRole, string> = { ...getDefaultRoleVoices('dashscope') };
   private onlineTtsHealthy = true;
   private onlineCooldownUntil = 0;
   private requestCounter = 0;
@@ -79,13 +87,14 @@ class TtsAudioManager {
     voiceMode: 'auto',
     lastEngine: 'none',
     lastProvider: '',
-    lastVoice: DEFAULT_ROLE_VOICES.hero,
+    lastVoice: getDefaultRoleVoices('dashscope').hero,
   };
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.migrateLegacyAudioState();
       this.loadSavedPreferences();
+      this.syncActiveProviderFromServer();
       this.refreshVoices();
       if ('speechSynthesis' in window) {
         try {
@@ -129,6 +138,49 @@ class TtsAudioManager {
     }
   }
 
+  private syncActiveProviderFromServer() {
+    if (typeof fetch === 'undefined') return;
+    void fetch('/api/capabilities')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { capabilities?: { tts?: { provider?: string } } } | null) => {
+        const srv = data?.capabilities?.tts?.provider?.toLowerCase();
+        const nextProvider: CatalogProvider = srv === 'azure' ? 'azure' : 'dashscope';
+        this.setActiveProvider(nextProvider);
+      })
+      .catch(() => {});
+  }
+
+  getActiveProvider(): CatalogProvider {
+    return this.activeProvider;
+  }
+
+  setActiveProvider(provider: CatalogProvider) {
+    if (this.activeProvider === provider) return;
+    this.activeProvider = provider;
+    this.loadRoleVoicesForProvider(provider);
+    this.emit({ lastVoice: this.roleVoices.hero });
+  }
+
+  private loadRoleVoicesForProvider(provider: CatalogProvider) {
+    const defaults = getDefaultRoleVoices(provider);
+    const next: Record<VoiceRole, string> = { ...defaults };
+    try {
+      const rawVoices = window.localStorage.getItem(getRoleVoicesStorageKey(provider));
+      if (rawVoices) {
+        const parsed = JSON.parse(rawVoices) as Partial<Record<VoiceRole, string>>;
+        for (const role of ['hero', 'guide', 'english'] as const) {
+          const candidate = parsed[role];
+          if (candidate && isVoiceAllowedForProvider(provider, candidate)) {
+            next[role] = candidate;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    this.roleVoices = next;
+  }
+
   private loadSavedPreferences() {
     try {
       const savedMode = window.localStorage.getItem(VOICE_MODE_STORAGE_KEY) as VoiceMode | null;
@@ -136,19 +188,7 @@ class TtsAudioManager {
         this.voiceMode = savedMode;
         this.snapshot.voiceMode = savedMode;
       }
-
-      const rawVoices = window.localStorage.getItem(ROLE_VOICES_STORAGE_KEY);
-      if (rawVoices) {
-        const parsed = JSON.parse(rawVoices) as Partial<Record<VoiceRole, string>>;
-        const next: Record<VoiceRole, string> = { ...DEFAULT_ROLE_VOICES };
-        for (const role of ['hero', 'guide', 'english'] as const) {
-          const candidate = parsed[role];
-          if (candidate && ALLOWED_DASHSCOPE_VOICES.has(candidate)) {
-            next[role] = candidate;
-          }
-        }
-        this.roleVoices = next;
-      }
+      this.loadRoleVoicesForProvider(this.activeProvider);
     } catch {
       // Ignore malformed storage
     }
@@ -190,11 +230,14 @@ class TtsAudioManager {
   }
 
   setRoleVoice(role: VoiceRole, voiceId: string) {
-    if (!ALLOWED_DASHSCOPE_VOICES.has(voiceId)) return;
+    if (!isVoiceAllowedForProvider(this.activeProvider, voiceId)) return;
     this.roleVoices = { ...this.roleVoices, [role]: voiceId };
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.setItem(ROLE_VOICES_STORAGE_KEY, JSON.stringify(this.roleVoices));
+        window.localStorage.setItem(
+          getRoleVoicesStorageKey(this.activeProvider),
+          JSON.stringify(this.roleVoices),
+        );
       } catch {
         // Ignore
       }
@@ -203,15 +246,16 @@ class TtsAudioManager {
   }
 
   resetRoleVoices() {
-    this.roleVoices = { ...DEFAULT_ROLE_VOICES };
+    const defaults = getDefaultRoleVoices(this.activeProvider);
+    this.roleVoices = { ...defaults };
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(ROLE_VOICES_STORAGE_KEY);
+        window.localStorage.removeItem(getRoleVoicesStorageKey(this.activeProvider));
       } catch {
         // Ignore
       }
     }
-    this.emit({ lastVoice: DEFAULT_ROLE_VOICES.hero });
+    this.emit({ lastVoice: defaults.hero });
   }
 
   async clearAudioCache(): Promise<number> {
@@ -341,12 +385,12 @@ class TtsAudioManager {
   }
 
   private resolveVoiceForRole(voiceRole: VoiceRole, override?: string): string {
-    if (override && ALLOWED_DASHSCOPE_VOICES.has(override)) return override;
-    return this.roleVoices[voiceRole] ?? DEFAULT_ROLE_VOICES[voiceRole];
+    if (override && isVoiceAllowedForProvider(this.activeProvider, override)) return override;
+    return this.roleVoices[voiceRole] ?? getDefaultRoleVoices(this.activeProvider)[voiceRole];
   }
 
   private makeCacheKey(text: string, voiceRole: VoiceRole, voiceId: string): string {
-    return `${CACHE_VERSION}:${voiceRole}:${voiceId}:${text.trim()}`;
+    return `${CACHE_VERSION}:${this.activeProvider}:${voiceRole}:${voiceId}:${text.trim()}`;
   }
 
   private async getCachedBlobOnly(
@@ -371,7 +415,7 @@ class TtsAudioManager {
   ): Promise<{ blob: Blob; provider: string; voice: string } | null> {
     const cached = await this.getCachedBlobOnly(text, voiceRole, voiceId);
     if (cached) {
-      return { blob: cached, provider: 'dashscope-cache', voice: voiceId };
+      return { blob: cached, provider: `${this.activeProvider}-cache`, voice: voiceId };
     }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
@@ -649,7 +693,7 @@ class TtsAudioManager {
         voiceRole,
         rate,
         token,
-        'dashscope-cache',
+        `${this.activeProvider}-cache`,
         voiceId,
       );
       if (played || token !== this.requestCounter) return;

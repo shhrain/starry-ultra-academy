@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Communicate } from 'edge-tts-universal';
 import type { VoiceRole } from '@/types/curriculum';
-import { ALLOWED_DASHSCOPE_VOICES, DEFAULT_ROLE_VOICES } from '@/lib/audio/voiceCatalog';
+import {
+  ALLOWED_AZURE_VOICES,
+  ALLOWED_DASHSCOPE_VOICES,
+  AZURE_DEFAULT_ROLE_VOICES,
+  DEFAULT_ROLE_VOICES,
+  getAzureVoicePreset,
+} from '@/lib/audio/voiceCatalog';
 import { detectDashScopeLanguage, normalizeForSpeech } from '@/lib/audio/speechText';
 
 export const runtime = 'nodejs';
@@ -32,11 +38,24 @@ const DASHSCOPE_VOICES: Record<VoiceRole, string> = {
   english: process.env.DASHSCOPE_VOICE_ENGLISH || DEFAULT_ROLE_VOICES.english,
 };
 
+const AZURE_VOICES: Record<VoiceRole, string> = {
+  hero: process.env.AZURE_VOICE_HERO || AZURE_DEFAULT_ROLE_VOICES.hero,
+  guide: process.env.AZURE_VOICE_GUIDE || AZURE_DEFAULT_ROLE_VOICES.guide,
+  english: process.env.AZURE_VOICE_ENGLISH || AZURE_DEFAULT_ROLE_VOICES.english,
+};
+
 function resolveDashScopeVoice(role: VoiceRole, requestedVoice?: string): string {
   if (requestedVoice && ALLOWED_DASHSCOPE_VOICES.has(requestedVoice)) {
     return requestedVoice;
   }
   return DASHSCOPE_VOICES[role] ?? DEFAULT_ROLE_VOICES.guide;
+}
+
+function resolveAzureVoice(role: VoiceRole, requestedVoice?: string): string {
+  if (requestedVoice && ALLOWED_AZURE_VOICES.has(requestedVoice)) {
+    return requestedVoice;
+  }
+  return AZURE_VOICES[role] ?? AZURE_DEFAULT_ROLE_VOICES.guide;
 }
 
 const EDGE_TIMEOUT_MS = 2200;
@@ -268,27 +287,87 @@ async function synthesizeOpenAiCompatible(
   return Buffer.from(await res.arrayBuffer());
 }
 
-async function synthesizeAzure(text: string, role: VoiceRole, rate: number): Promise<Buffer> {
+function buildAzureSsml(params: {
+  text: string;
+  voiceName: string;
+  lang: string;
+  rate: number;
+  style?: string;
+}): string {
+  const escaped = params.text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+  const rateStr = toEdgeRate(params.rate);
+
+  if (params.style) {
+    return `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xmlns:mstts='https://www.w3.org/2001/mstts' xml:lang='${params.lang}'><voice name='${params.voiceName}'><mstts:express-as style='${params.style}' styledegree='1.15'><prosody rate='${rateStr}'>${escaped}</prosody></mstts:express-as></voice></speak>`;
+  }
+
+  return `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${params.lang}'><voice name='${params.voiceName}'><prosody rate='${rateStr}'>${escaped}</prosody></voice></speak>`;
+}
+
+async function synthesizeAzure(
+  text: string,
+  role: VoiceRole,
+  rate: number,
+  requestedVoice?: string,
+): Promise<{ buffer: Buffer; mimeType: string; voice: string }> {
   const key = process.env.AZURE_SPEECH_KEY;
-  const region = process.env.AZURE_SPEECH_REGION || 'eastasia';
+  const region = (process.env.AZURE_SPEECH_REGION || 'eastasia').trim();
   if (!key) throw new Error('AZURE_SPEECH_KEY is not configured');
 
-  const preset = EDGE_VOICES[role] ?? EDGE_VOICES.guide;
-  const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const ssml = `<speak version='1.0' xml:lang='${role === 'english' ? 'en-US' : 'zh-CN'}'><voice name='${preset.voice}'><prosody rate='${toEdgeRate(rate)}'>${escaped}</prosody></voice></speak>`;
+  const voiceName = resolveAzureVoice(role, requestedVoice);
+  const preset = getAzureVoicePreset(voiceName);
+  const lang =
+    preset?.azureLang ||
+    (voiceName.startsWith('en-US')
+      ? 'en-US'
+      : voiceName.startsWith('zh-HK')
+        ? 'zh-HK'
+        : voiceName.startsWith('zh-TW')
+          ? 'zh-TW'
+          : role === 'english'
+            ? 'en-US'
+            : 'zh-CN');
 
-  const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method: 'POST',
-    headers: {
-      'Ocp-Apim-Subscription-Key': key,
-      'Content-Type': 'application/ssml+xml',
-      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-    },
-    body: ssml,
-    signal: AbortSignal.timeout(7000),
+  const endpoint = `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`;
+  const requestAzure = async (ssml: string) =>
+    fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+        'User-Agent': 'StarryUltraAcademy/2.0',
+      },
+      body: ssml,
+      signal: AbortSignal.timeout(9000),
+    });
+
+  // First try expressive SSML style when supported; auto-retry plain SSML on 400
+  const primarySsml = buildAzureSsml({
+    text,
+    voiceName,
+    lang,
+    rate,
+    style: preset?.azureStyle,
   });
-  if (!res.ok) throw new Error(`Azure Speech HTTP ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+  let res = await requestAzure(primarySsml);
+  if (res.status === 400 && preset?.azureStyle) {
+    const plainSsml = buildAzureSsml({ text, voiceName, lang, rate });
+    res = await requestAzure(plainSsml);
+  }
+  if (!res.ok) {
+    throw new Error(`Azure Speech HTTP ${res.status}`);
+  }
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.byteLength < 128) {
+    throw new Error('Azure Speech returned empty audio');
+  }
+  return { buffer, mimeType: 'audio/mpeg', voice: voiceName };
 }
 
 export async function POST(req: NextRequest) {
@@ -304,9 +383,13 @@ export async function POST(req: NextRequest) {
     const rate = typeof body.rate === 'number' && Number.isFinite(body.rate) ? body.rate : 1.0;
     const provider = (process.env.TTS_PROVIDER || 'fast').toLowerCase();
     const resolvedVoice =
-      provider === 'dashscope' ? resolveDashScopeVoice(role, body.voice) : role;
+      provider === 'azure'
+        ? resolveAzureVoice(role, body.voice)
+        : provider === 'dashscope'
+          ? resolveDashScopeVoice(role, body.voice)
+          : role;
 
-    const cacheKey = `${provider}:${role}:${resolvedVoice}:${text}`;
+    const cacheKey = `${provider}:${role}:${resolvedVoice}:${toEdgeRate(rate)}:${text}`;
     const cached = getCached(cacheKey);
     if (cached) {
       return new NextResponse(new Uint8Array(cached.buffer), {
@@ -342,7 +425,26 @@ export async function POST(req: NextRequest) {
     } else if (provider === 'openai' && process.env.TTS_API_KEY) {
       audioBuffer = await synthesizeOpenAiCompatible(text, role, rate);
     } else if (provider === 'azure' && process.env.AZURE_SPEECH_KEY) {
-      audioBuffer = await synthesizeAzure(text, role, rate);
+      try {
+        const res = await synthesizeAzure(text, role, rate, body.voice);
+        audioBuffer = res.buffer;
+        mimeType = res.mimeType;
+        usedProvider = 'azure';
+        usedVoice = res.voice;
+      } catch (err) {
+        console.warn('[TTS] Azure Speech failed, falling back:', err instanceof Error ? err.message : err);
+        if (process.env.DASHSCOPE_API_KEY) {
+          const backup = await synthesizeDashScope(text, role);
+          audioBuffer = backup.buffer;
+          mimeType = backup.mimeType;
+          usedProvider = 'dashscope-fallback';
+          usedVoice = backup.voice;
+        } else {
+          audioBuffer = await synthesizeGoogleTranslateTts(text, role);
+          usedProvider = 'cloud-mp3-fallback';
+          usedVoice = 'fallback';
+        }
+      }
     } else if (provider === 'edge') {
       try {
         audioBuffer = await synthesizeGoogleTranslateTts(text, role);
