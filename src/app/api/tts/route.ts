@@ -222,6 +222,8 @@ async function synthesizeGoogleTranslateTts(text: string, role: VoiceRole): Prom
   }
 }
 
+const ALLOWED_FREE_DASHSCOPE_MODELS = new Set(['qwen3-tts-flash']);
+
 async function synthesizeDashScope(
   text: string,
   role: VoiceRole,
@@ -230,7 +232,9 @@ async function synthesizeDashScope(
   const apiKey = process.env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('DASHSCOPE_API_KEY is not configured');
 
-  const model = process.env.DASHSCOPE_TTS_MODEL || 'qwen3-tts-flash';
+  // Hard-lock to free-tier-protected qwen3-tts-flash only (never call paid models like cosyvoice-*)
+  const envModel = (process.env.DASHSCOPE_TTS_MODEL || 'qwen3-tts-flash').trim();
+  const model = ALLOWED_FREE_DASHSCOPE_MODELS.has(envModel) ? envModel : 'qwen3-tts-flash';
   const voice = resolveDashScopeVoice(role, requestedVoice);
   const languageType = detectDashScopeLanguage(text, role);
 
