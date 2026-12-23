@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Volume2, Square, Loader2 } from 'lucide-react';
 import { ttsClient, type TtsSnapshot } from '@/lib/audio/ttsClient';
-import { getVoiceLabel } from '@/lib/audio/voiceCatalog';
 
 export function SpeakingIndicator() {
   const [state, setState] = useState<TtsSnapshot>(() => ttsClient.getSnapshot());
@@ -35,18 +34,9 @@ export function SpeakingIndicator() {
           )}
 
           <Volume2 className="hidden h-4 w-4 shrink-0 text-sky-300 sm:inline" />
-          <span className="max-w-[180px] truncate sm:max-w-[320px]">
-            {state.isLoading ? '正在合成百炼真人语音…' : state.currentText}
+          <span className="max-w-[210px] truncate sm:max-w-[360px]">
+            {state.isLoading ? '正在准备语音…' : state.currentText}
           </span>
-          {!state.isLoading && state.lastProvider && (
-            <span className="hidden shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-black text-sky-200 sm:inline">
-              {state.lastProvider.includes('dashscope')
-                ? `百炼 · ${getVoiceLabel(state.lastVoice)}`
-                : state.lastProvider === 'browser-native'
-                  ? '本机语音'
-                  : '云端兜底'}
-            </span>
-          )}
 
           <button
             type="button"
